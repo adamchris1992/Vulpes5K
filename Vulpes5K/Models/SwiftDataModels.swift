@@ -1,0 +1,174 @@
+import Foundation
+import SwiftData
+
+@Model
+final class UserSettings {
+    var hasCompletedOnboarding: Bool
+    var baselineRaw: String
+    var preferredEnvironmentRaw: String
+    var finishStyleRaw: String
+    var distanceUnitRaw: String
+    var userAge: Int?
+    var currentWeek: Int
+    var currentSession: Int
+    var voiceCuesEnabled: Bool
+    var hapticsEnabled: Bool
+    var healthKitEnabled: Bool
+    var strideCalibrationFactor: Double
+    var shoeMileageThresholdMeters: Double
+    var extraRestRecommended: Bool
+
+    init(
+        hasCompletedOnboarding: Bool = false,
+        baseline: BaselineLevel = .activeWalker,
+        preferredEnvironment: WorkoutEnvironment = .outdoor,
+        finishStyle: FinishStyle = .continuous,
+        distanceUnit: DistanceUnit = .km,
+        userAge: Int? = nil,
+        currentWeek: Int = 1,
+        currentSession: Int = 1,
+        voiceCuesEnabled: Bool = true,
+        hapticsEnabled: Bool = true,
+        healthKitEnabled: Bool = false,
+        strideCalibrationFactor: Double = 1.0,
+        shoeMileageThresholdMeters: Double = 500_000,
+        extraRestRecommended: Bool = false
+    ) {
+        self.hasCompletedOnboarding = hasCompletedOnboarding
+        self.baselineRaw = baseline.rawValue
+        self.preferredEnvironmentRaw = preferredEnvironment.rawValue
+        self.finishStyleRaw = finishStyle.rawValue
+        self.distanceUnitRaw = distanceUnit.rawValue
+        self.userAge = userAge
+        self.currentWeek = currentWeek
+        self.currentSession = currentSession
+        self.voiceCuesEnabled = voiceCuesEnabled
+        self.hapticsEnabled = hapticsEnabled
+        self.healthKitEnabled = healthKitEnabled
+        self.strideCalibrationFactor = strideCalibrationFactor
+        self.shoeMileageThresholdMeters = shoeMileageThresholdMeters
+        self.extraRestRecommended = extraRestRecommended
+    }
+
+    var baseline: BaselineLevel {
+        get { BaselineLevel(rawValue: baselineRaw) ?? .activeWalker }
+        set { baselineRaw = newValue.rawValue }
+    }
+
+    var preferredEnvironment: WorkoutEnvironment {
+        get { WorkoutEnvironment(rawValue: preferredEnvironmentRaw) ?? .outdoor }
+        set { preferredEnvironmentRaw = newValue.rawValue }
+    }
+
+    var finishStyle: FinishStyle {
+        get { FinishStyle(rawValue: finishStyleRaw) ?? .continuous }
+        set { finishStyleRaw = newValue.rawValue }
+    }
+
+    var distanceUnit: DistanceUnit {
+        get { DistanceUnit(rawValue: distanceUnitRaw) ?? .km }
+        set { distanceUnitRaw = newValue.rawValue }
+    }
+
+    func advanceSession(repeatCurrentWeek: Bool) {
+        if repeatCurrentWeek {
+            currentSession = 1
+            return
+        }
+        if currentSession < 3 {
+            currentSession += 1
+        } else {
+            currentSession = 1
+            if currentWeek < 12 {
+                currentWeek += 1
+            }
+        }
+    }
+}
+
+@Model
+final class WorkoutSession {
+    var id: UUID
+    var date: Date
+    var week: Int
+    var sessionNumber: Int
+    var environmentRaw: String
+    var durationSeconds: Int
+    var distanceMeters: Double
+    var jogDurationSeconds: Int
+    var jogDistanceMeters: Double
+    var rpe: Int
+    var jointCheckRaw: String
+    var strengthCompleted: Bool
+    var notes: String
+
+    init(
+        id: UUID = UUID(),
+        date: Date = .now,
+        week: Int,
+        sessionNumber: Int,
+        environment: WorkoutEnvironment,
+        durationSeconds: Int,
+        distanceMeters: Double,
+        jogDurationSeconds: Int = 0,
+        jogDistanceMeters: Double = 0,
+        rpe: Int = 5,
+        jointCheck: JointCheck = .none,
+        strengthCompleted: Bool = false,
+        notes: String = ""
+    ) {
+        self.id = id
+        self.date = date
+        self.week = week
+        self.sessionNumber = sessionNumber
+        self.environmentRaw = environment.rawValue
+        self.durationSeconds = durationSeconds
+        self.distanceMeters = distanceMeters
+        self.jogDurationSeconds = jogDurationSeconds
+        self.jogDistanceMeters = jogDistanceMeters
+        self.rpe = rpe
+        self.jointCheckRaw = jointCheck.rawValue
+        self.strengthCompleted = strengthCompleted
+        self.notes = notes
+    }
+
+    var environment: WorkoutEnvironment {
+        WorkoutEnvironment(rawValue: environmentRaw) ?? .outdoor
+    }
+
+    var jointCheck: JointCheck {
+        JointCheck(rawValue: jointCheckRaw) ?? .none
+    }
+
+    var averagePaceSecondsPerKm: Double? {
+        guard distanceMeters >= 100, durationSeconds > 0 else { return nil }
+        return Double(durationSeconds) / (distanceMeters / 1000.0)
+    }
+}
+
+enum PreviewSampleData {
+    @MainActor
+    static var container: ModelContainer {
+        let config = ModelConfiguration(isStoredInMemoryOnly: true)
+        let container = try! ModelContainer(for: UserSettings.self, WorkoutSession.self, configurations: config)
+        let settings = UserSettings(
+            hasCompletedOnboarding: true,
+            baseline: .activeWalker,
+            preferredEnvironment: .outdoor,
+            finishStyle: .continuous,
+            distanceUnit: .km,
+            userAge: 32,
+            currentWeek: 4,
+            currentSession: 2
+        )
+        container.mainContext.insert(settings)
+
+        let samples = [
+            WorkoutSession(date: .now.addingTimeInterval(-86400 * 6), week: 3, sessionNumber: 2, environment: .outdoor, durationSeconds: 1800, distanceMeters: 3100, jogDurationSeconds: 600, jogDistanceMeters: 1450, rpe: 5, jointCheck: .none, strengthCompleted: true),
+            WorkoutSession(date: .now.addingTimeInterval(-86400 * 4), week: 3, sessionNumber: 3, environment: .treadmill, durationSeconds: 1800, distanceMeters: 3250, jogDurationSeconds: 600, jogDistanceMeters: 1500, rpe: 6, jointCheck: .none, strengthCompleted: true),
+            WorkoutSession(date: .now.addingTimeInterval(-86400 * 2), week: 4, sessionNumber: 1, environment: .outdoor, durationSeconds: 1800, distanceMeters: 3420, jogDurationSeconds: 720, jogDistanceMeters: 1750, rpe: 6, jointCheck: .mildTightness, strengthCompleted: false)
+        ]
+        samples.forEach { container.mainContext.insert($0) }
+        return container
+    }
+}

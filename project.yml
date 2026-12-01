@@ -1,0 +1,60 @@
+name: Vulpes5K
+options:
+  bundleIdPrefix: com.vulpes
+  deploymentTarget:
+    iOS: "17.0"
+  xcodeVersion: "16.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    TARGETED_DEVICE_FAMILY: "1"
+    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+
+targets:
+  Vulpes5K:
+    type: application
+    platform: iOS
+    sources:
+      - path: Vulpes5K
+    entitlements:
+      path: Vulpes5K/Vulpes5K.entitlements
+    info:
+      path: Vulpes5K/Info.plist
+      properties:
+        CFBundleDisplayName: Vulpes5K
+        UILaunchScreen:
+          UIColorName: ""
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UIUserInterfaceStyle: Dark
+        NSHealthShareUsageDescription: "Vulpes5K reads your age and heart rate to calculate your Zone 2 effort ceiling."
+        NSHealthUpdateUsageDescription: "Vulpes5K saves your completed running workouts and outdoor GPS routes to Apple Health."
+        NSLocationWhenInUseUsageDescription: "Vulpes5K uses your location to track outdoor distance, pace, and route."
+        NSLocationAlwaysAndWhenInUseUsageDescription: "Vulpes5K uses background location to continue tracking your outdoor run when the screen is locked."
+        NSMotionUsageDescription: "Vulpes5K uses motion and pedometer data to estimate cadence and distance on a treadmill."
+        UIBackgroundModes:
+          - audio
+          - location
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vulpes.vulpes5k
+        INFOPLIST_FILE: Vulpes5K/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Vulpes5K/Vulpes5K.entitlements
+        DEVELOPMENT_TEAM: ""
+        CODE_SIGN_STYLE: Automatic
+
+  Vulpes5KTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Vulpes5KTests
+    dependencies:
+      - target: Vulpes5K
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vulpes.vulpes5k.tests
+        GENERATE_INFOPLIST_FILE: YES

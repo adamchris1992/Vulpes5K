@@ -1,0 +1,23 @@
+# Xcode / Swift
+*.xcodeproj
+*.xcworkspace
+DerivedData/
+build/
+.build/
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Signing Assets
+*.key
+*.cer
+*.csr
+*.pem
+*.p12
+*.mobileprovision
+
+# macOS
+.DS_Store
+
+# Cross-PC Conversation Log (synced via Dropbox, excluded from Git)
+conversation_history.txt

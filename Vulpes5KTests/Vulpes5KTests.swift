@@ -1,0 +1,90 @@
+import Foundation
+import XCTest
+@testable import Vulpes5K
+
+@MainActor
+final class Vulpes5KTests: XCTestCase {
+    func testCurriculumIncludesWeekZeroWhenEnabled() {
+        let plan = TrainingCurriculum.generatePlan(includeWeekZero: true, finishStyle: .continuous)
+        XCTAssertEqual(plan.count, 13)
+        XCTAssertEqual(plan.first?.week, 0)
+        XCTAssertEqual(plan.first?.sessions.count, 3)
+
+        // Warm-up (5m) + 20m walk + Cool-down (5m) = 30m
+        XCTAssertEqual(plan.first?.sessions.first?.totalDurationSeconds, 30 * 60)
+    }
+
+    func testWeek11And12FinishStyleDifferences() {
+        let continuous11 = TrainingCurriculum.session(week: 11, sessionNumber: 1, finishStyle: .continuous)
+        let galloway11 = TrainingCurriculum.session(week: 11, sessionNumber: 1, finishStyle: .galloway)
+
+        // Continuous: warmUp + 25m jog + coolDown = 3 intervals
+        XCTAssertEqual(continuous11.intervals.count, 3)
+        XCTAssertEqual(continuous11.totalDurationSeconds, 35 * 60)
+
+        // Galloway: warmUp + (9m jog + 1m walk) * 3 + coolDown = 8 intervals
+        XCTAssertEqual(galloway11.intervals.count, 8)
+        XCTAssertEqual(galloway11.totalDurationSeconds, 40 * 60)
+
+        let week12 = TrainingCurriculum.session(week: 12, sessionNumber: 3, finishStyle: .continuous)
+        XCTAssertTrue(week12.isDistanceGoal)
+        XCTAssertEqual(week12.targetDistanceMeters, 5000.0)
+    }
+
+    func testZone2Calculations() {
+        // Age 20 -> Max HR 200 -> 70% = 140, 75% = 150
+        XCTAssertEqual(TrainingCurriculum.zone2FloorBPM(age: 20), 140)
+        XCTAssertEqual(TrainingCurriculum.zone2CeilingBPM(age: 20), 150)
+        XCTAssertNil(TrainingCurriculum.zone2CeilingBPM(age: nil))
+    }
+
+    func testSessionProgressionAndRepeatWeek() {
+        let settings = UserSettings(currentWeek: 4, currentSession: 3)
+        settings.advanceSession(repeatCurrentWeek: true)
+        XCTAssertEqual(settings.currentWeek, 4)
+        XCTAssertEqual(settings.currentSession, 1)
+
+        settings.currentSession = 3
+        settings.advanceSession(repeatCurrentWeek: false)
+        XCTAssertEqual(settings.currentWeek, 5)
+        XCTAssertEqual(settings.currentSession, 1)
+    }
+
+    func testWorkoutViewModelDateDeltaAndPlus30Walk() {
+        let session = TrainingCurriculum.session(week: 1, sessionNumber: 1, finishStyle: .continuous)
+        let audio = AudioCueManager()
+        let location = LocationPedometerManager()
+        let vm = WorkoutViewModel(
+            session: session,
+            environment: .treadmill,
+            finishStyle: .continuous,
+            audioManager: audio,
+            locationManager: location
+        )
+
+        vm.start(strideCalibrationFactor: 1.0)
+        XCTAssertEqual(vm.state, .running)
+        XCTAssertEqual(vm.currentInterval.type, .warmUp)
+
+        // Advance past 5-minute warm-up using Date delta
+        let afterWarmUp = vm.startDate.addingTimeInterval(301)
+        vm.tick(now: afterWarmUp)
+        XCTAssertEqual(vm.currentIntervalIndex, 1)
+        XCTAssertEqual(vm.currentInterval.type, .jog)
+
+        // Insert +30s walk while jogging
+        let countBefore = vm.intervals.count
+        vm.insertThirtySecondWalk()
+        XCTAssertEqual(vm.currentInterval.type, .walk)
+        XCTAssertEqual(vm.currentInterval.durationSeconds, 30)
+        XCTAssertGreaterThanOrEqual(vm.intervals.count, countBefore)
+    }
+
+    func testCalibrationMultiplierClamping() {
+        let manager = LocationPedometerManager()
+        manager.totalDistanceMeters = 1000
+        let updated = manager.updatedCalibrationMultiplier(consoleDistanceMeters: 1100, currentFactor: 1.0)
+        XCTAssertNotNil(updated)
+        XCTAssertEqual(updated ?? 0, 1.1, accuracy: 0.001)
+    }
+}
