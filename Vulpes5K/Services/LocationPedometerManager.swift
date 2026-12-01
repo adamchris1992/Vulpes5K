@@ -84,8 +84,8 @@ final class LocationPedometerManager: NSObject {
             pedometer.startUpdates(from: startDate) { [weak self] data, _ in
                 guard let data else { return }
                 let distance = data.distance?.doubleValue ?? 0
-                let cadence = data.currentCadence?.doubleValue.map { $0 * 60.0 }
-                let pace = data.currentPace?.doubleValue.map { $0 * 1000.0 }
+                let cadence = data.currentCadence.map { $0.doubleValue * 60.0 }
+                let pace = data.currentPace.map { $0.doubleValue * 1000.0 }
                 Task { @MainActor [weak self] in
                     guard let self, self.isTracking, self.activeEnvironment == .treadmill else { return }
                     self.rawPedometerDistance = distance
