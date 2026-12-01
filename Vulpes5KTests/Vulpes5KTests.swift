@@ -87,4 +87,60 @@ final class Vulpes5KTests: XCTestCase {
         XCTAssertNotNil(updated)
         XCTAssertEqual(updated ?? 0, 1.1, accuracy: 0.001)
     }
+
+    func testUnitConversionsForSpeedWeightAndHeight() {
+        XCTAssertEqual(DistanceUnit.mi.kphFromSpeed(5.0), 8.04672, accuracy: 0.001)
+        XCTAssertEqual(DistanceUnit.mi.speedFromKph(8.04672), 5.0, accuracy: 0.001)
+
+        let kg = DistanceUnit.mi.kgFromWeight(165.0)
+        XCTAssertEqual(kg, 74.8427, accuracy: 0.01)
+        XCTAssertEqual(DistanceUnit.mi.weightFromKg(kg), 165.0, accuracy: 0.01)
+
+        let cm = DistanceUnit.cm(fromFeet: 5, inches: 10)
+        XCTAssertEqual(cm, 177.8, accuracy: 0.01)
+        let ftIn = DistanceUnit.feetAndInches(fromCm: cm)
+        XCTAssertEqual(ftIn.feet, 5)
+        XCTAssertEqual(ftIn.inches, 10)
+    }
+
+    func testCalorieCalculatorAndConfiguredTreadmillDistance() {
+        let walkRate = CalorieCalculator.kcalPerMinute(
+            intervalType: .walk,
+            speedKph: 4.8,
+            weightKg: 75.0,
+            heightCm: 178.0,
+            age: 32
+        )
+        let jogRate = CalorieCalculator.kcalPerMinute(
+            intervalType: .jog,
+            speedKph: 8.0,
+            weightKg: 75.0,
+            heightCm: 178.0,
+            age: 32
+        )
+        XCTAssertGreaterThan(jogRate, walkRate)
+
+        let session = TrainingCurriculum.session(week: 1, sessionNumber: 1, finishStyle: .continuous)
+        let vm = WorkoutViewModel(
+            session: session,
+            environment: .treadmill,
+            finishStyle: .continuous,
+            walkSpeedKph: 4.8,
+            jogSpeedKph: 8.0,
+            weightKg: 75.0,
+            heightCm: 178.0,
+            userAge: 32,
+            audioManager: AudioCueManager(),
+            locationManager: LocationPedometerManager()
+        )
+        vm.start(strideCalibrationFactor: 1.0)
+        XCTAssertTrue(vm.usesConfiguredSpeedDistance)
+
+        // 5-minute warm-up at 4.8 kph = 400 meters
+        let afterWarmUp = vm.startDate.addingTimeInterval(300)
+        vm.tick(now: afterWarmUp)
+        XCTAssertEqual(vm.currentIntervalIndex, 1)
+        XCTAssertEqual(vm.liveDistanceMeters, 400.0, accuracy: 1.0)
+        XCTAssertEqual(vm.liveCaloriesBurned, walkRate * 5.0, accuracy: 0.5)
+    }
 }

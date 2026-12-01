@@ -107,7 +107,7 @@ struct WorkoutPlayerView: View {
     }
 
     private var secondaryMetricsRow: some View {
-        HStack(spacing: 12) {
+        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
             metricBox(
                 label: "INTERVAL",
                 value: "\(viewModel.currentIntervalIndex + 1) of \(viewModel.intervals.count)"
@@ -119,6 +119,10 @@ struct WorkoutPlayerView: View {
             metricBox(
                 label: "DISTANCE",
                 value: distanceUnit.format(meters: viewModel.liveDistanceMeters)
+            )
+            metricBox(
+                label: "CALORIES",
+                value: "\(Int(viewModel.liveCaloriesBurned.rounded())) kcal"
             )
         }
     }

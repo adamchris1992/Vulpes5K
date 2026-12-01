@@ -16,7 +16,7 @@ struct OnboardingView: View {
             VStack(spacing: 24) {
                 // Step indicator
                 HStack(spacing: 8) {
-                    ForEach(0..<4, id: \.self) { index in
+                    ForEach(0..<5, id: \.self) { index in
                         Capsule()
                             .fill(index <= step ? SZTheme.mint : SZTheme.border)
                             .frame(height: 4)
@@ -30,6 +30,7 @@ struct OnboardingView: View {
                         case 0: baselineStep
                         case 1: environmentStep
                         case 2: finishStyleStep
+                        case 3: pacesAndBodyStep
                         default: zone2Step
                         }
                     }
@@ -46,8 +47,8 @@ struct OnboardingView: View {
                         .buttonStyle(SZSecondaryButtonStyle())
                     }
 
-                    Button(step < 3 ? "Continue" : "Start Training") {
-                        if step < 3 {
+                    Button(step < 4 ? "Continue" : "Start Training") {
+                        if step < 4 {
                             withAnimation(.easeInOut(duration: 0.2)) {
                                 step += 1
                             }
@@ -142,6 +143,41 @@ struct OnboardingView: View {
                     settings.finishStyle = style
                 }
             }
+        }
+    }
+
+    private var pacesAndBodyStep: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("PACES & BODY PROFILE")
+                .font(SZTheme.caption())
+                .foregroundStyle(SZTheme.iceBlue)
+            Text("Dial in your speeds & stats")
+                .font(SZTheme.title(26))
+                .foregroundStyle(SZTheme.textPrimary)
+            Text("Optional: enter your usual walk/jog speeds for exact treadmill distance, plus height and weight for live calorie tracking.")
+                .font(SZTheme.body())
+                .foregroundStyle(SZTheme.textSecondary)
+
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    Text("Units")
+                        .font(SZTheme.headline())
+                        .foregroundStyle(SZTheme.textPrimary)
+                    Spacer()
+                    Picker("Units", selection: $settings.distanceUnitRaw) {
+                        ForEach(DistanceUnit.allCases, id: \.rawValue) { unit in
+                            Text(unit == .km ? "KM / KG" : "MI / LBS").tag(unit.rawValue)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(width: 170)
+                }
+
+                Divider().overlay(SZTheme.border)
+
+                PaceAndBodyFieldsView(settings: settings)
+            }
+            .szCard()
         }
     }
 

@@ -35,9 +35,10 @@ struct CheckInView: View {
                     }
 
                     // Summary Pill Row
-                    HStack(spacing: 12) {
+                    HStack(spacing: 10) {
                         summaryStat(label: "DURATION", value: formattedDuration(Int(workoutVM.totalElapsedSeconds)))
                         summaryStat(label: "DISTANCE", value: settings.distanceUnit.format(meters: workoutVM.liveDistanceMeters))
+                        summaryStat(label: "CALORIES", value: "\(Int(workoutVM.liveCaloriesBurned.rounded())) kcal")
                         summaryStat(label: "STRENGTH", value: strengthCompleted ? "Done" : "Skipped")
                     }
 
@@ -225,6 +226,8 @@ struct CheckInView: View {
             finalDistanceMeters = consoleMeters
         }
 
+        let calories = workoutVM.liveCaloriesBurned
+
         let sessionRecord = WorkoutSession(
             date: workoutVM.startDate,
             week: workoutVM.session.week,
@@ -234,6 +237,7 @@ struct CheckInView: View {
             distanceMeters: finalDistanceMeters,
             jogDurationSeconds: workoutVM.jogDurationSeconds,
             jogDistanceMeters: workoutVM.jogDistanceMeters,
+            caloriesBurned: calories,
             rpe: Int(rpe),
             jointCheck: jointCheck,
             strengthCompleted: strengthCompleted
@@ -254,6 +258,7 @@ struct CheckInView: View {
                     startDate: workoutVM.startDate,
                     endDate: endDate,
                     distanceMeters: finalDistanceMeters,
+                    caloriesBurned: calories,
                     environment: env,
                     routePoints: routePoints
                 )

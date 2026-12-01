@@ -105,6 +105,11 @@ struct ContentView: View {
             session: template,
             environment: environment,
             finishStyle: settings.finishStyle,
+            walkSpeedKph: settings.walkSpeedKph,
+            jogSpeedKph: settings.jogSpeedKph,
+            weightKg: settings.weightKg,
+            heightCm: settings.heightCm,
+            userAge: settings.userAge,
             audioManager: audioManager,
             locationManager: locationManager
         )

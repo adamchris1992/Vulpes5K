@@ -9,6 +9,10 @@ final class UserSettings {
     var finishStyleRaw: String
     var distanceUnitRaw: String
     var userAge: Int?
+    var walkSpeedKph: Double?
+    var jogSpeedKph: Double?
+    var weightKg: Double?
+    var heightCm: Double?
     var currentWeek: Int
     var currentSession: Int
     var voiceCuesEnabled: Bool
@@ -25,6 +29,10 @@ final class UserSettings {
         finishStyle: FinishStyle = .continuous,
         distanceUnit: DistanceUnit = .km,
         userAge: Int? = nil,
+        walkSpeedKph: Double? = nil,
+        jogSpeedKph: Double? = nil,
+        weightKg: Double? = nil,
+        heightCm: Double? = nil,
         currentWeek: Int = 1,
         currentSession: Int = 1,
         voiceCuesEnabled: Bool = true,
@@ -40,6 +48,10 @@ final class UserSettings {
         self.finishStyleRaw = finishStyle.rawValue
         self.distanceUnitRaw = distanceUnit.rawValue
         self.userAge = userAge
+        self.walkSpeedKph = walkSpeedKph
+        self.jogSpeedKph = jogSpeedKph
+        self.weightKg = weightKg
+        self.heightCm = heightCm
         self.currentWeek = currentWeek
         self.currentSession = currentSession
         self.voiceCuesEnabled = voiceCuesEnabled
@@ -97,6 +109,7 @@ final class WorkoutSession {
     var distanceMeters: Double
     var jogDurationSeconds: Int
     var jogDistanceMeters: Double
+    var caloriesBurned: Double = 0
     var rpe: Int
     var jointCheckRaw: String
     var strengthCompleted: Bool
@@ -112,6 +125,7 @@ final class WorkoutSession {
         distanceMeters: Double,
         jogDurationSeconds: Int = 0,
         jogDistanceMeters: Double = 0,
+        caloriesBurned: Double = 0,
         rpe: Int = 5,
         jointCheck: JointCheck = .none,
         strengthCompleted: Bool = false,
@@ -126,6 +140,7 @@ final class WorkoutSession {
         self.distanceMeters = distanceMeters
         self.jogDurationSeconds = jogDurationSeconds
         self.jogDistanceMeters = jogDistanceMeters
+        self.caloriesBurned = caloriesBurned
         self.rpe = rpe
         self.jointCheckRaw = jointCheck.rawValue
         self.strengthCompleted = strengthCompleted

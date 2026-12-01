@@ -171,6 +171,11 @@ struct StrideProgressView: View {
                                 .font(SZTheme.metricValue(16))
                                 .foregroundStyle(SZTheme.textPrimary)
                             HStack(spacing: 6) {
+                                if item.caloriesBurned > 0 {
+                                    Text("\(Int(item.caloriesBurned.rounded())) kcal")
+                                        .font(SZTheme.caption())
+                                        .foregroundStyle(SZTheme.iceBlue)
+                                }
                                 Text("RPE \(item.rpe)")
                                     .font(SZTheme.caption())
                                     .foregroundStyle(item.rpe >= 8 ? SZTheme.amber : SZTheme.mint)

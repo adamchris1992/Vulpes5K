@@ -27,6 +27,7 @@ struct PlanAndSettingsView: View {
                             .foregroundStyle(SZTheme.textPrimary)
 
                         preferencesSection
+                        paceAndBodySection
                         syllabusSection
                     }
                     .padding(.horizontal, SZTheme.outerPadding)
@@ -149,6 +150,17 @@ struct PlanAndSettingsView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .szCard()
+        }
+    }
+
+    private var paceAndBodySection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("PACES & BODY PROFILE")
+                .font(SZTheme.caption())
+                .foregroundStyle(SZTheme.textSecondary)
+
+            PaceAndBodyFieldsView(settings: settings)
+                .szCard()
         }
     }
 

@@ -64,6 +64,20 @@ enum DistanceUnit: String, Codable, CaseIterable, Sendable {
 
     var label: String { rawValue }
 
+    var speedUnitLabel: String {
+        switch self {
+        case .km: return "kph"
+        case .mi: return "mph"
+        }
+    }
+
+    var weightUnitLabel: String {
+        switch self {
+        case .km: return "kg"
+        case .mi: return "lbs"
+        }
+    }
+
     func format(meters: Double) -> String {
         switch self {
         case .km:
@@ -85,6 +99,43 @@ enum DistanceUnit: String, Codable, CaseIterable, Sendable {
         case .km: return value * 1000.0
         case .mi: return value * 1609.344
         }
+    }
+
+    func speedFromKph(_ kph: Double) -> Double {
+        switch self {
+        case .km: return kph
+        case .mi: return kph / 1.609344
+        }
+    }
+
+    func kphFromSpeed(_ speed: Double) -> Double {
+        switch self {
+        case .km: return speed
+        case .mi: return speed * 1.609344
+        }
+    }
+
+    func weightFromKg(_ kg: Double) -> Double {
+        switch self {
+        case .km: return kg
+        case .mi: return kg * 2.2046226218
+        }
+    }
+
+    func kgFromWeight(_ weight: Double) -> Double {
+        switch self {
+        case .km: return weight
+        case .mi: return weight / 2.2046226218
+        }
+    }
+
+    static func feetAndInches(fromCm cm: Double) -> (feet: Int, inches: Int) {
+        let totalInches = Int((cm / 2.54).rounded())
+        return (totalInches / 12, totalInches % 12)
+    }
+
+    static func cm(fromFeet feet: Int, inches: Int) -> Double {
+        Double(feet * 12 + inches) * 2.54
     }
 }
 
@@ -394,4 +445,39 @@ struct StrengthExercise: Identifiable, Sendable {
             switchHalfway: false
         )
     ]
+}
+
+enum CalorieCalculator: Sendable {
+    static let defaultWalkSpeedKph: Double = 4.828032 // 3.0 mph
+    static let defaultJogSpeedKph: Double = 8.04672   // 5.0 mph
+
+    /// Estimates calories burned per minute using ACSM walking/running VO2 equations
+    /// scaled by Mifflin-St Jeor resting metabolic rate (incorporating weight, height, and age).
+    static func kcalPerMinute(
+        intervalType: IntervalType,
+        speedKph: Double,
+        weightKg: Double?,
+        heightCm: Double?,
+        age: Int?
+    ) -> Double {
+        let weight = max(30.0, weightKg ?? 70.0)
+        let height = max(100.0, heightCm ?? 170.0)
+        let years = max(13, min(100, age ?? 35))
+
+        let restingKcalPerDay = max(800.0, 10.0 * weight + 6.25 * height - 5.0 * Double(years) - 78.0)
+        let restingKcalPerMin = restingKcalPerDay / 1440.0
+
+        guard speedKph > 0 else { return restingKcalPerMin }
+
+        let speedMetersPerMin = speedKph * 1000.0 / 60.0
+        let vo2: Double
+        switch intervalType {
+        case .jog:
+            vo2 = 0.2 * speedMetersPerMin + 3.5
+        case .warmUp, .walk, .coolDown:
+            vo2 = 0.1 * speedMetersPerMin + 3.5
+        }
+        let met = max(1.0, vo2 / 3.5)
+        return met * restingKcalPerMin
+    }
 }

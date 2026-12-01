@@ -29,6 +29,9 @@ final class HealthKitManager {
         if let distanceType = HKObjectType.quantityType(forIdentifier: .distanceWalkingRunning) {
             shareTypes.insert(distanceType)
         }
+        if let energyType = HKObjectType.quantityType(forIdentifier: .activeEnergyBurned) {
+            shareTypes.insert(energyType)
+        }
 
         do {
             try await healthStore.requestAuthorization(toShare: shareTypes, read: readTypes)
@@ -56,6 +59,7 @@ final class HealthKitManager {
         startDate: Date,
         endDate: Date,
         distanceMeters: Double,
+        caloriesBurned: Double = 0,
         environment: WorkoutEnvironment,
         routePoints: [TrackedPoint]
     ) async {
@@ -68,16 +72,29 @@ final class HealthKitManager {
         let builder = HKWorkoutBuilder(healthStore: healthStore, configuration: config, device: .local())
         do {
             try await builder.beginCollection(at: startDate)
+            var samples: [HKSample] = []
             if distanceMeters > 0,
                let distanceType = HKQuantityType.quantityType(forIdentifier: .distanceWalkingRunning) {
                 let quantity = HKQuantity(unit: .meter(), doubleValue: distanceMeters)
-                let sample = HKCumulativeQuantitySample(
+                samples.append(HKCumulativeQuantitySample(
                     type: distanceType,
                     quantity: quantity,
                     start: startDate,
                     end: endDate
-                )
-                try await builder.addSamples([sample])
+                ))
+            }
+            if caloriesBurned > 0,
+               let energyType = HKQuantityType.quantityType(forIdentifier: .activeEnergyBurned) {
+                let quantity = HKQuantity(unit: .kilocalorie(), doubleValue: caloriesBurned)
+                samples.append(HKCumulativeQuantitySample(
+                    type: energyType,
+                    quantity: quantity,
+                    start: startDate,
+                    end: endDate
+                ))
+            }
+            if !samples.isEmpty {
+                try await builder.addSamples(samples)
             }
             try await builder.endCollection(at: endDate)
             guard let workout = try await builder.finishWorkout() else { return }
