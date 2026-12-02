@@ -169,11 +169,11 @@ final class Vulpes5KTests: XCTestCase {
         )
         vm.start(strideCalibrationFactor: 1.0)
 
-        // Jump 400s ahead (past 300s warm-up + 60s jog = 360s, 40s into walk interval)
+        // Jump 400s ahead (past 300s warm-up + 30s jog = 330s, 70s into walk interval)
         vm.tick(now: vm.startDate.addingTimeInterval(400))
         XCTAssertEqual(vm.currentIntervalIndex, 2)
         XCTAssertEqual(vm.currentInterval.type, .walk)
-        XCTAssertEqual(vm.currentIntervalElapsed, 40.0, accuracy: 0.5)
-        XCTAssertEqual(vm.jogDurationSeconds, 60)
+        XCTAssertEqual(vm.currentIntervalElapsed, 70.0, accuracy: 0.5)
+        XCTAssertEqual(vm.jogDurationSeconds, 30)
     }
 }
