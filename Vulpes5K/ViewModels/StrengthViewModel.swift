@@ -76,6 +76,12 @@ final class StrengthViewModel {
         advance(at: Date())
     }
 
+    func cancel() {
+        isRunning = false
+        stopTicker()
+        audioManager.deactivateAudioSession()
+    }
+
     func tick(now: Date = Date()) {
         guard isRunning, !isCompleted else { return }
         currentTime = now

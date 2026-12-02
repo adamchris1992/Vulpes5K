@@ -1,6 +1,8 @@
 import SwiftUI
+import UIKit
 
 struct WorkoutPlayerView: View {
+    @Environment(\.scenePhase) private var scenePhase
     @Bindable var viewModel: WorkoutViewModel
     let distanceUnit: DistanceUnit
     let zone2CeilingBPM: Int?
@@ -30,8 +32,14 @@ struct WorkoutPlayerView: View {
             .padding(.vertical, 16)
         }
         .onAppear {
-            if viewModel.state == .ready {
-                // Caller starts with calibration factor before presenting or onAppear
+            UIApplication.shared.isIdleTimerDisabled = true
+        }
+        .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = false
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .active {
+                viewModel.handleAppDidBecomeActive()
             }
         }
     }

@@ -142,5 +142,38 @@ final class Vulpes5KTests: XCTestCase {
         XCTAssertEqual(vm.currentIntervalIndex, 1)
         XCTAssertEqual(vm.liveDistanceMeters, 400.0, accuracy: 1.0)
         XCTAssertEqual(vm.liveCaloriesBurned, walkRate * 5.0, accuracy: 0.5)
+
+        // Estimated session calories matches live burn when speeds & biometrics are identical
+        let estimated = CalorieCalculator.estimatedCalories(
+            for: session.intervals,
+            walkSpeedKph: 4.8,
+            jogSpeedKph: 8.0,
+            weightKg: 75.0,
+            heightCm: 178.0,
+            age: 32
+        )
+        XCTAssertGreaterThan(estimated, walkRate * 5.0)
+    }
+
+    func testMultiIntervalCatchUpFlowsAutomatically() {
+        // Week 1 Session 1: 300s warmUp, 60s jog, 90s walk, ...
+        let session = TrainingCurriculum.session(week: 1, sessionNumber: 1, finishStyle: .continuous)
+        let vm = WorkoutViewModel(
+            session: session,
+            environment: .treadmill,
+            finishStyle: .continuous,
+            walkSpeedKph: 4.8,
+            jogSpeedKph: 8.0,
+            audioManager: AudioCueManager(),
+            locationManager: LocationPedometerManager()
+        )
+        vm.start(strideCalibrationFactor: 1.0)
+
+        // Jump 400s ahead (past 300s warm-up + 60s jog = 360s, 40s into walk interval)
+        vm.tick(now: vm.startDate.addingTimeInterval(400))
+        XCTAssertEqual(vm.currentIntervalIndex, 2)
+        XCTAssertEqual(vm.currentInterval.type, .walk)
+        XCTAssertEqual(vm.currentIntervalElapsed, 40.0, accuracy: 0.5)
+        XCTAssertEqual(vm.jogDurationSeconds, 60)
     }
 }

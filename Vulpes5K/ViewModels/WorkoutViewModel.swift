@@ -244,6 +244,12 @@ final class WorkoutViewModel {
         finishWorkout()
     }
 
+    func handleAppDidBecomeActive() {
+        guard state == .running else { return }
+        audioManager.configureAudioSession()
+        tick(now: Date())
+    }
+
     func tick(now: Date = Date()) {
         guard state == .running else { return }
         currentTime = now
@@ -262,23 +268,34 @@ final class WorkoutViewModel {
             return
         }
 
+        // Advance through any intervals that finished since the last tick (including wake-from-sleep catch-up)
+        var advanced = false
+        while state == .running && currentIntervalRemaining <= 0 {
+            let duration = Double(currentInterval.durationSeconds)
+            let excess = max(0, currentIntervalElapsed - duration)
+            let intervalEnd = now.addingTimeInterval(-excess)
+
+            commitIntervalMetrics(elapsed: duration)
+            recordJogSegmentIfNeeded(elapsed: currentInterval.durationSeconds)
+            advanceToNextInterval(at: intervalEnd, announce: false)
+            advanced = true
+        }
+
+        if advanced && state == .running {
+            audioManager.announceInterval(currentInterval)
+        }
+
         // Halfway Talk Test reminder for intervals >= 2 minutes
-        if currentInterval.durationSeconds >= 120,
+        if state == .running,
+           currentInterval.durationSeconds >= 120,
            !talkTestFiredForCurrentInterval,
            currentIntervalElapsed >= Double(currentInterval.durationSeconds) / 2.0 {
             talkTestFiredForCurrentInterval = true
             audioManager.announceTalkTest()
         }
-
-        if currentIntervalRemaining <= 0 {
-            let duration = Double(currentInterval.durationSeconds)
-            commitIntervalMetrics(elapsed: duration)
-            recordJogSegmentIfNeeded(elapsed: currentInterval.durationSeconds)
-            advanceToNextInterval(at: now)
-        }
     }
 
-    private func advanceToNextInterval(at now: Date) {
+    private func advanceToNextInterval(at now: Date, announce: Bool = true) {
         let nextIndex = currentIntervalIndex + 1
 
         // If Week 12 open-ended 5K hasn't hit 5.0 km yet and we're about to hit cool-down, append more intervals
@@ -307,7 +324,9 @@ final class WorkoutViewModel {
         if currentInterval.type == .jog {
             jogAnchorDistance = liveDistanceMeters
         }
-        audioManager.announceInterval(currentInterval)
+        if announce {
+            audioManager.announceInterval(currentInterval)
+        }
     }
 
     private func configuredSpeedKph(for type: IntervalType) -> Double? {

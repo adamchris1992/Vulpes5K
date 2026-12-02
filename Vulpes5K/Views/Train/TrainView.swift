@@ -15,6 +15,18 @@ struct TrainView: View {
         )
     }
 
+    private var estimatedSessionCalories: Int {
+        let kcal = CalorieCalculator.estimatedCalories(
+            for: currentTemplate.intervals,
+            walkSpeedKph: settings.walkSpeedKph,
+            jogSpeedKph: settings.jogSpeedKph,
+            weightKg: settings.weightKg,
+            heightCm: settings.heightCm,
+            age: settings.userAge
+        )
+        return Int(kcal.rounded())
+    }
+
     var body: some View {
         NavigationStack {
             ZStack {
@@ -108,13 +120,23 @@ struct TrainView: View {
                         .foregroundStyle(SZTheme.textPrimary)
                 }
                 Spacer()
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text(currentTemplate.isDistanceGoal ? "5.0 km" : formattedMinutes(currentTemplate.totalDurationSeconds))
-                        .font(SZTheme.metricValue(22))
-                        .foregroundStyle(SZTheme.textPrimary)
-                    Text(currentTemplate.isDistanceGoal ? "GOAL" : "TOTAL")
-                        .font(SZTheme.caption())
-                        .foregroundStyle(SZTheme.textSecondary)
+                HStack(spacing: 16) {
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text("~\(estimatedSessionCalories) kcal")
+                            .font(SZTheme.metricValue(18))
+                            .foregroundStyle(SZTheme.iceBlue)
+                        Text("EST. BURN")
+                            .font(SZTheme.caption())
+                            .foregroundStyle(SZTheme.textSecondary)
+                    }
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text(currentTemplate.isDistanceGoal ? "5.0 km" : formattedMinutes(currentTemplate.totalDurationSeconds))
+                            .font(SZTheme.metricValue(22))
+                            .foregroundStyle(SZTheme.textPrimary)
+                        Text(currentTemplate.isDistanceGoal ? "GOAL" : "TOTAL")
+                            .font(SZTheme.caption())
+                            .foregroundStyle(SZTheme.textSecondary)
+                    }
                 }
             }
 

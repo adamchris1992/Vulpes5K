@@ -72,10 +72,13 @@ final class LocationPedometerManager: NSObject {
 
         switch environment {
         case .outdoor:
-            if locationManager.authorizationStatus == .notDetermined {
+            let status = locationManager.authorizationStatus
+            if status == .notDetermined {
                 locationManager.requestWhenInUseAuthorization()
             }
-            locationManager.allowsBackgroundLocationUpdates = true
+            if status == .authorizedAlways || status == .authorizedWhenInUse {
+                locationManager.allowsBackgroundLocationUpdates = true
+            }
             locationManager.pausesLocationUpdatesAutomatically = false
             locationManager.startUpdatingLocation()
         case .treadmill:

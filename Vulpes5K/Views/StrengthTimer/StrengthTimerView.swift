@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct StrengthTimerView: View {
     @Bindable var viewModel: StrengthViewModel
@@ -20,6 +21,7 @@ struct StrengthTimerView: View {
                     }
                     Spacer()
                     Button("Skip / Mark Done Later") {
+                        viewModel.cancel()
                         onSkip()
                     }
                     .font(SZTheme.caption())
@@ -86,9 +88,13 @@ struct StrengthTimerView: View {
             .padding(.vertical, 16)
         }
         .onAppear {
+            UIApplication.shared.isIdleTimerDisabled = true
             if !viewModel.isRunning && !viewModel.isCompleted {
                 viewModel.start()
             }
+        }
+        .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = false
         }
     }
 

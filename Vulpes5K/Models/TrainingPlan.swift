@@ -480,4 +480,31 @@ enum CalorieCalculator: Sendable {
         let met = max(1.0, vo2 / 3.5)
         return met * restingKcalPerMin
     }
+
+    static func estimatedCalories(
+        for intervals: [WorkoutInterval],
+        walkSpeedKph: Double?,
+        jogSpeedKph: Double?,
+        weightKg: Double?,
+        heightCm: Double?,
+        age: Int?
+    ) -> Double {
+        intervals.reduce(0.0) { total, interval in
+            let speedKph: Double
+            switch interval.type {
+            case .jog:
+                speedKph = (jogSpeedKph ?? 0) > 0 ? jogSpeedKph! : defaultJogSpeedKph
+            case .warmUp, .walk, .coolDown:
+                speedKph = (walkSpeedKph ?? 0) > 0 ? walkSpeedKph! : defaultWalkSpeedKph
+            }
+            let rate = kcalPerMinute(
+                intervalType: interval.type,
+                speedKph: speedKph,
+                weightKg: weightKg,
+                heightCm: heightCm,
+                age: age
+            )
+            return total + rate * (Double(interval.durationSeconds) / 60.0)
+        }
+    }
 }
