@@ -59,17 +59,16 @@ struct WorkoutLiveActivity: Widget {
                     .padding(.bottom, 4)
                 }
             } compactLeading: {
-                Image(systemName: context.state.symbolName)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(accent)
+                EmptyView()
             } compactTrailing: {
                 countdownText(state: context.state, fontSize: 13)
                     .foregroundStyle(accent)
-                    .frame(minWidth: 38)
+                    .frame(width: 46)
+                    .multilineTextAlignment(.center)
             } minimal: {
-                Image(systemName: context.state.symbolName)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(accent)
+                Circle()
+                    .fill(accent)
+                    .frame(width: 10, height: 10)
             }
             .keylineTint(accent)
         }
