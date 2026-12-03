@@ -30,7 +30,7 @@ final class LocationPedometerManager: NSObject {
     var authorizationStatus: CLAuthorizationStatus = .notDetermined
 
     private let locationManager = CLLocationManager()
-    private let pedometer = CMPedometer()
+    nonisolated(unsafe) private let pedometer = CMPedometer()
     private var lastLocation: CLLocation?
     private var activeEnvironment: WorkoutEnvironment = .outdoor
     private var strideCalibrationFactor: Double = 1.0
