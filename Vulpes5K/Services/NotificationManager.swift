@@ -3,35 +3,42 @@ import UserNotifications
 
 @MainActor
 final class NotificationManager {
-    private let center = UNUserNotificationCenter.current()
     private let notificationIdentifier = "vulpes5k.interval"
     private let isRunningTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
 
     func requestPermissionIfNeeded() {
         guard !isRunningTests else { return }
-        Task {
-            _ = try? await center.requestAuthorization(options: [.alert])
-        }
+        Self.requestAuthorization()
     }
 
     func notifyIntervalTransition(_ interval: WorkoutInterval, index: Int, total: Int) {
         guard !isRunningTests else { return }
-        let content = UNMutableNotificationContent()
-        content.title = interval.type.title
+        let title = interval.type.title
         let durationPhrase = AudioCueManager.formattedDurationPhrase(seconds: interval.durationSeconds)
-        content.body = "\(durationPhrase) • Interval \(index + 1) of \(total)"
-
-        let request = UNNotificationRequest(
-            identifier: notificationIdentifier,
-            content: content,
-            trigger: nil
-        )
-        center.add(request)
+        let body = "\(durationPhrase) • Interval \(index + 1) of \(total)"
+        Self.scheduleBanner(identifier: notificationIdentifier, title: title, body: body)
     }
 
     func clearIntervalNotifications() {
         guard !isRunningTests else { return }
-        center.removeDeliveredNotifications(withIdentifiers: [notificationIdentifier])
-        center.removePendingNotificationRequests(withIdentifiers: [notificationIdentifier])
+        Self.clearBanner(identifier: notificationIdentifier)
+    }
+
+    nonisolated private static func requestAuthorization() {
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) { _, _ in }
+    }
+
+    nonisolated private static func scheduleBanner(identifier: String, title: String, body: String) {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        let request = UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
+        UNUserNotificationCenter.current().add(request)
+    }
+
+    nonisolated private static func clearBanner(identifier: String) {
+        let center = UNUserNotificationCenter.current()
+        center.removeDeliveredNotifications(withIdentifiers: [identifier])
+        center.removePendingNotificationRequests(withIdentifiers: [identifier])
     }
 }
