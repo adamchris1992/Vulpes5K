@@ -26,19 +26,30 @@ struct ContentView: View {
     @State private var activeFlow: ActiveSessionFlow?
     @State private var showOnboarding: Bool = false
 
-    private var settings: UserSettings {
-        if let existing = settingsList.first {
-            return existing
+    var body: some View {
+        Group {
+            if let settings = settingsList.first {
+                mainContent(settings: settings)
+            } else {
+                ZStack {
+                    SZTheme.background.ignoresSafeArea()
+                    ProgressView()
+                        .tint(SZTheme.mint)
+                }
+                .task {
+                    if settingsList.isEmpty {
+                        modelContext.insert(UserSettings())
+                    }
+                }
+            }
         }
-        let created = UserSettings()
-        modelContext.insert(created)
-        return created
     }
 
-    var body: some View {
+    @ViewBuilder
+    private func mainContent(settings: UserSettings) -> some View {
         TabView {
             TrainView(settings: settings) { template, environment in
-                startWorkout(template: template, environment: environment)
+                startWorkout(template: template, environment: environment, settings: settings)
             }
             .tabItem {
                 Label("Train", systemImage: "figure.run")
@@ -97,7 +108,7 @@ struct ContentView: View {
         }
     }
 
-    private func startWorkout(template: SessionTemplate, environment: WorkoutEnvironment) {
+    private func startWorkout(template: SessionTemplate, environment: WorkoutEnvironment, settings: UserSettings) {
         audioManager.voiceCuesEnabled = settings.voiceCuesEnabled
         audioManager.hapticsEnabled = settings.hapticsEnabled
 

@@ -11,6 +11,8 @@ final class AudioCueManager: NSObject {
 
     private let synthesizer = AVSpeechSynthesizer()
     private var chimePlayer: AVAudioPlayer?
+    private var keepAlivePlayer: AVAudioPlayer?
+    private var shouldKeepAlive = false
     private var interruptionObserver: NSObjectProtocol?
     private let isRunningTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
 
@@ -31,9 +33,43 @@ final class AudioCueManager: NSObject {
     }
 
     func deactivateAudioSession() {
+        stopBackgroundKeepAlive()
         guard !isRunningTests else { return }
+        if synthesizer.isSpeaking {
+            synthesizer.stopSpeaking(at: .immediate)
+        }
+        chimePlayer?.stop()
         let session = AVAudioSession.sharedInstance()
         try? session.setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
+    func startBackgroundKeepAlive() {
+        shouldKeepAlive = true
+        guard !isRunningTests else { return }
+        configureAudioSession()
+        if let player = keepAlivePlayer {
+            if !player.isPlaying {
+                player.play()
+            }
+            return
+        }
+        guard let silence = Self.makeToneWAV(frequency: 0, duration: 1.0, amplitude: 0.0) else { return }
+        do {
+            let player = try AVAudioPlayer(data: silence)
+            player.numberOfLoops = -1
+            player.volume = 0.0
+            player.prepareToPlay()
+            player.play()
+            keepAlivePlayer = player
+        } catch {
+            // Keep-alive fallback silently
+        }
+    }
+
+    func stopBackgroundKeepAlive() {
+        shouldKeepAlive = false
+        keepAlivePlayer?.stop()
+        keepAlivePlayer = nil
     }
 
     func announceInterval(_ interval: WorkoutInterval) {
@@ -131,6 +167,9 @@ final class AudioCueManager: NSObject {
                     self.onInterruptionBegan?()
                 } else if type == .ended {
                     self.configureAudioSession()
+                    if self.shouldKeepAlive {
+                        self.startBackgroundKeepAlive()
+                    }
                 }
             }
         }
@@ -149,7 +188,7 @@ final class AudioCueManager: NSObject {
         }
     }
 
-    private static func makeToneWAV(frequency: Double, duration: Double, sampleRate: Double = 44100.0) -> Data? {
+    private static func makeToneWAV(frequency: Double, duration: Double, amplitude: Double = 0.45, sampleRate: Double = 44100.0) -> Data? {
         let frameCount = Int(sampleRate * duration)
         let dataSize = frameCount * 2
         var data = Data()
@@ -181,7 +220,7 @@ final class AudioCueManager: NSObject {
         for i in 0..<frameCount {
             let t = Double(i) / sampleRate
             let envelope = min(1.0, t / 0.015) * min(1.0, (duration - t) / 0.04)
-            let sample = sin(2.0 * .pi * frequency * t) * envelope * 0.45
+            let sample = amplitude == 0 ? 0.0 : sin(2.0 * .pi * frequency * t) * envelope * amplitude
             var intSample = Int16(max(-1.0, min(1.0, sample)) * Double(Int16.max)).littleEndian
             data.append(Data(bytes: &intSample, count: 2))
         }

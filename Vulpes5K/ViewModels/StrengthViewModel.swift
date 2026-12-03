@@ -50,7 +50,7 @@ final class StrengthViewModel {
         accumulatedElapsed = 0
         isRunning = true
         switchCueFired = false
-        audioManager.configureAudioSession()
+        audioManager.startBackgroundKeepAlive()
         audioManager.announceStrengthExercise(currentExercise, round: currentRound, totalRounds: totalRounds)
         startTicker()
     }
@@ -64,10 +64,12 @@ final class StrengthViewModel {
             }
             anchorDate = nil
             isRunning = false
+            audioManager.stopBackgroundKeepAlive()
             stopTicker()
         } else {
             anchorDate = now
             isRunning = true
+            audioManager.startBackgroundKeepAlive()
             startTicker()
         }
     }

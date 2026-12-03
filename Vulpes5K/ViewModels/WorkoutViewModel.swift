@@ -151,7 +151,7 @@ final class WorkoutViewModel {
         accumulatedWorkoutElapsed = 0
         state = .running
 
-        audioManager.configureAudioSession()
+        audioManager.startBackgroundKeepAlive()
         locationManager.startTracking(environment: environment, strideCalibrationFactor: strideCalibrationFactor)
         audioManager.announceInterval(currentInterval)
         if currentInterval.type == .jog {
@@ -173,6 +173,7 @@ final class WorkoutViewModel {
         intervalAnchorDate = nil
         workoutAnchorDate = nil
         state = .paused
+        audioManager.stopBackgroundKeepAlive()
         stopTicker()
     }
 
@@ -183,7 +184,7 @@ final class WorkoutViewModel {
         intervalAnchorDate = now
         workoutAnchorDate = now
         state = .running
-        audioManager.configureAudioSession()
+        audioManager.startBackgroundKeepAlive()
         startTicker()
     }
 
@@ -246,7 +247,7 @@ final class WorkoutViewModel {
 
     func handleAppDidBecomeActive() {
         guard state == .running else { return }
-        audioManager.configureAudioSession()
+        audioManager.startBackgroundKeepAlive()
         tick(now: Date())
     }
 

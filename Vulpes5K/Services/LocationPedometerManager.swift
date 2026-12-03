@@ -78,25 +78,29 @@ final class LocationPedometerManager: NSObject {
             }
             if status == .authorizedAlways || status == .authorizedWhenInUse {
                 locationManager.allowsBackgroundLocationUpdates = true
+                locationManager.showsBackgroundLocationIndicator = true
             }
             locationManager.pausesLocationUpdatesAutomatically = false
             locationManager.startUpdatingLocation()
         case .treadmill:
             guard CMPedometer.isStepCountingAvailable() else { return }
-            let startDate = Date()
-            pedometer.startUpdates(from: startDate) { [weak self] data, _ in
-                guard let data else { return }
-                let distance = data.distance?.doubleValue ?? 0
-                let cadence = data.currentCadence.map { $0.doubleValue * 60.0 }
-                let pace = data.currentPace.map { $0.doubleValue * 1000.0 }
-                Task { @MainActor [weak self] in
-                    guard let self, self.isTracking, self.activeEnvironment == .treadmill else { return }
-                    self.rawPedometerDistance = distance
-                    self.totalDistanceMeters = distance * self.strideCalibrationFactor
-                    self.currentCadenceSPM = cadence
-                    if let pace, pace > 0 {
-                        self.currentPaceSecondsPerKm = pace / max(0.5, self.strideCalibrationFactor)
-                    }
+            beginPedometerUpdates(from: Date())
+        }
+    }
+
+    nonisolated private func beginPedometerUpdates(from startDate: Date) {
+        pedometer.startUpdates(from: startDate) { [weak self] data, _ in
+            guard let data else { return }
+            let distance = data.distance?.doubleValue ?? 0
+            let cadence = data.currentCadence.map { $0.doubleValue * 60.0 }
+            let pace = data.currentPace.map { $0.doubleValue * 1000.0 }
+            Task { @MainActor [weak self] in
+                guard let self, self.isTracking, self.activeEnvironment == .treadmill else { return }
+                self.rawPedometerDistance = distance
+                self.totalDistanceMeters = distance * self.strideCalibrationFactor
+                self.currentCadenceSPM = cadence
+                if let pace, pace > 0 {
+                    self.currentPaceSecondsPerKm = pace / max(0.5, self.strideCalibrationFactor)
                 }
             }
         }
@@ -107,6 +111,7 @@ final class LocationPedometerManager: NSObject {
         guard !isRunningTests else { return }
         locationManager.stopUpdatingLocation()
         locationManager.allowsBackgroundLocationUpdates = false
+        locationManager.showsBackgroundLocationIndicator = false
         pedometer.stopUpdates()
     }
 
@@ -122,7 +127,14 @@ extension LocationPedometerManager: CLLocationManagerDelegate {
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         let status = manager.authorizationStatus
         Task { @MainActor [weak self] in
-            self?.authorizationStatus = status
+            guard let self else { return }
+            self.authorizationStatus = status
+            if self.isTracking,
+               self.activeEnvironment == .outdoor,
+               (status == .authorizedAlways || status == .authorizedWhenInUse) {
+                self.locationManager.allowsBackgroundLocationUpdates = true
+                self.locationManager.showsBackgroundLocationIndicator = true
+            }
         }
     }
 
