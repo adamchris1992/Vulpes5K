@@ -10,10 +10,7 @@ final class NotificationManager {
     func requestPermissionIfNeeded() {
         guard !isRunningTests else { return }
         Task {
-            let settings = await center.notificationSettings()
-            if settings.authorizationStatus == .notDetermined {
-                _ = try? await center.requestAuthorization(options: [.alert])
-            }
+            _ = try? await center.requestAuthorization(options: [.alert])
         }
     }
 
