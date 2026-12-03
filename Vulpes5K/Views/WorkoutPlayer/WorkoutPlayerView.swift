@@ -15,12 +15,40 @@ struct WorkoutPlayerView: View {
         ZStack {
             SZTheme.background.ignoresSafeArea()
 
-            VStack(spacing: 24) {
+            VStack(spacing: 20) {
                 topBar
 
-                Spacer(minLength: 8)
+                if let banner = viewModel.inclineBannerText {
+                    Button {
+                        viewModel.inclineBannerText = nil
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "arrow.up.right.circle.fill")
+                            Text(banner)
+                                .font(SZTheme.headline())
+                            Spacer()
+                            Image(systemName: "xmark")
+                                .font(.caption)
+                        }
+                        .foregroundStyle(SZTheme.background)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .background(SZTheme.amber)
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                Spacer(minLength: 4)
 
                 circularRing
+
+                if viewModel.currentInterval.inclinePercent > 0 {
+                    Text("If HR exceeds Zone 2 ceiling on an incline, reduce jog speed by 0.2–0.5 mph rather than lowering the incline.")
+                        .font(SZTheme.caption())
+                        .foregroundStyle(SZTheme.textSecondary)
+                        .multilineTextAlignment(.center)
+                }
 
                 secondaryMetricsRow
 
@@ -50,9 +78,16 @@ struct WorkoutPlayerView: View {
                 Text("WEEK \(viewModel.session.week) • SESSION \(viewModel.session.sessionNumber)")
                     .font(SZTheme.caption())
                     .foregroundStyle(SZTheme.textSecondary)
-                Text(viewModel.environment.title.uppercased())
-                    .font(SZTheme.caption())
-                    .foregroundStyle(viewModel.currentInterval.type.color)
+                HStack(spacing: 8) {
+                    Text("TREADMILL")
+                        .font(SZTheme.caption())
+                        .foregroundStyle(viewModel.activePaceType.color)
+                    if viewModel.session.isInclinePhase {
+                        Text(String(format: "INCLINE %.1f%%", viewModel.currentInterval.inclinePercent))
+                            .font(SZTheme.caption())
+                            .foregroundStyle(SZTheme.amber)
+                    }
+                }
             }
             Spacer()
             if let ceiling = zone2CeilingBPM {
@@ -72,7 +107,7 @@ struct WorkoutPlayerView: View {
     }
 
     private var circularRing: some View {
-        let accent = viewModel.currentInterval.type.color
+        let accent = viewModel.activePaceType.color
         return ZStack {
             Circle()
                 .stroke(SZTheme.surfaceElevated, lineWidth: 18)
@@ -87,7 +122,7 @@ struct WorkoutPlayerView: View {
                 .animation(.linear(duration: 0.05), value: viewModel.currentIntervalProgress)
 
             VStack(spacing: 8) {
-                Text(viewModel.currentInterval.type.title.uppercased())
+                Text(viewModel.activePaceType.title.uppercased())
                     .font(SZTheme.caption())
                     .tracking(1.4)
                     .foregroundStyle(accent)
@@ -176,7 +211,7 @@ struct WorkoutPlayerView: View {
                     systemImage: viewModel.state == .running ? "pause.fill" : "play.fill"
                 )
             }
-            .buttonStyle(SZPrimaryButtonStyle(accent: viewModel.currentInterval.type.color))
+            .buttonStyle(SZPrimaryButtonStyle(accent: viewModel.activePaceType.color))
 
             // Long-press End Workout
             ZStack(alignment: .leading) {

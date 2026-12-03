@@ -114,7 +114,7 @@ struct ContentView: View {
 
         let workoutVM = WorkoutViewModel(
             session: template,
-            environment: environment,
+            environment: .treadmill,
             finishStyle: settings.finishStyle,
             walkSpeedKph: settings.walkSpeedKph,
             jogSpeedKph: settings.jogSpeedKph,

@@ -8,6 +8,7 @@ final class UserSettings {
     var preferredEnvironmentRaw: String
     var finishStyleRaw: String
     var distanceUnitRaw: String
+    var profileUnitRaw: String = DistanceUnit.mi.rawValue
     var userAge: Int?
     var walkSpeedKph: Double?
     var jogSpeedKph: Double?
@@ -20,14 +21,16 @@ final class UserSettings {
     var healthKitEnabled: Bool
     var strideCalibrationFactor: Double
     var shoeMileageThresholdMeters: Double
+    var shoeMileageResetDate: Date? = nil
     var extraRestRecommended: Bool
 
     init(
         hasCompletedOnboarding: Bool = false,
         baseline: BaselineLevel = .activeWalker,
-        preferredEnvironment: WorkoutEnvironment = .outdoor,
+        preferredEnvironment: WorkoutEnvironment = .treadmill,
         finishStyle: FinishStyle = .continuous,
-        distanceUnit: DistanceUnit = .km,
+        distanceUnit: DistanceUnit = .mi,
+        profileUnit: DistanceUnit = .mi,
         userAge: Int? = nil,
         walkSpeedKph: Double? = nil,
         jogSpeedKph: Double? = nil,
@@ -40,6 +43,7 @@ final class UserSettings {
         healthKitEnabled: Bool = false,
         strideCalibrationFactor: Double = 1.0,
         shoeMileageThresholdMeters: Double = 500_000,
+        shoeMileageResetDate: Date? = nil,
         extraRestRecommended: Bool = false
     ) {
         self.hasCompletedOnboarding = hasCompletedOnboarding
@@ -47,6 +51,7 @@ final class UserSettings {
         self.preferredEnvironmentRaw = preferredEnvironment.rawValue
         self.finishStyleRaw = finishStyle.rawValue
         self.distanceUnitRaw = distanceUnit.rawValue
+        self.profileUnitRaw = profileUnit.rawValue
         self.userAge = userAge
         self.walkSpeedKph = walkSpeedKph
         self.jogSpeedKph = jogSpeedKph
@@ -59,6 +64,7 @@ final class UserSettings {
         self.healthKitEnabled = healthKitEnabled
         self.strideCalibrationFactor = strideCalibrationFactor
         self.shoeMileageThresholdMeters = shoeMileageThresholdMeters
+        self.shoeMileageResetDate = shoeMileageResetDate
         self.extraRestRecommended = extraRestRecommended
     }
 
@@ -78,8 +84,13 @@ final class UserSettings {
     }
 
     var distanceUnit: DistanceUnit {
-        get { DistanceUnit(rawValue: distanceUnitRaw) ?? .km }
+        get { DistanceUnit(rawValue: distanceUnitRaw) ?? .mi }
         set { distanceUnitRaw = newValue.rawValue }
+    }
+
+    var profileUnit: DistanceUnit {
+        get { DistanceUnit(rawValue: profileUnitRaw) ?? .mi }
+        set { profileUnitRaw = newValue.rawValue }
     }
 
     func advanceSession(repeatCurrentWeek: Bool) {
@@ -91,7 +102,7 @@ final class UserSettings {
             currentSession += 1
         } else {
             currentSession = 1
-            if currentWeek < 12 {
+            if currentWeek < 20 {
                 currentWeek += 1
             }
         }

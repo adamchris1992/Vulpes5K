@@ -2,11 +2,17 @@ import SwiftData
 import SwiftUI
 
 struct PlanAndSettingsView: View {
+    @Query private var sessions: [WorkoutSession]
     @Bindable var settings: UserSettings
     let healthKitManager: HealthKitManager
     let onReopenOnboarding: () -> Void
 
     @State private var expandedWeek: Int?
+    @State private var showResetProgramAlert = false
+
+    private var completedSessionKeys: Set<String> {
+        Set(sessions.map { "\($0.week)-\($0.sessionNumber)" })
+    }
 
     private var syllabus: [WeekPlan] {
         TrainingCurriculum.generatePlan(
@@ -29,12 +35,23 @@ struct PlanAndSettingsView: View {
                         preferencesSection
                         paceAndBodySection
                         syllabusSection
+                        resetProgramSection
                     }
                     .padding(.horizontal, SZTheme.outerPadding)
                     .padding(.vertical, 16)
                 }
             }
             .navigationBarHidden(true)
+            .alert("Reset Program Progress?", isPresented: $showResetProgramAlert) {
+                Button("Cancel", role: .cancel) {}
+                Button("Reset Program", role: .destructive) {
+                    settings.currentWeek = (settings.baseline == .completeBeginner) ? 0 : 1
+                    settings.currentSession = 1
+                    settings.extraRestRecommended = false
+                }
+            } message: {
+                Text("This resets your current week and session back to the start of the program. Your logged workout history and shoe mileage will not be deleted.")
+            }
         }
     }
 
@@ -76,6 +93,22 @@ struct PlanAndSettingsView: View {
 
                 Divider().overlay(SZTheme.border)
 
+                HStack {
+                    Text("Speed & Body Units")
+                        .font(SZTheme.headline())
+                        .foregroundStyle(SZTheme.textPrimary)
+                    Spacer()
+                    Picker("Profile Units", selection: $settings.profileUnitRaw) {
+                        ForEach(DistanceUnit.allCases, id: \.rawValue) { unit in
+                            Text(unit == .km ? "KPH / KG" : "MPH / LBS").tag(unit.rawValue)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(width: 170)
+                }
+
+                Divider().overlay(SZTheme.border)
+
                 Toggle("Voice Cues", isOn: $settings.voiceCuesEnabled)
                     .tint(SZTheme.mint)
                     .font(SZTheme.headline())
@@ -102,22 +135,6 @@ struct PlanAndSettingsView: View {
                     .tint(SZTheme.mint)
                     .font(SZTheme.headline())
                     .foregroundStyle(SZTheme.textPrimary)
-                }
-
-                Divider().overlay(SZTheme.border)
-
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text("Treadmill Stride Calibration")
-                            .font(SZTheme.headline())
-                            .foregroundStyle(SZTheme.textPrimary)
-                        Spacer()
-                        Text(String(format: "%.2fx", settings.strideCalibrationFactor))
-                            .font(SZTheme.metricValue(16))
-                            .foregroundStyle(SZTheme.iceBlue)
-                    }
-                    Slider(value: $settings.strideCalibrationFactor, in: 0.70...1.30, step: 0.01)
-                        .tint(SZTheme.iceBlue)
                 }
 
                 Divider().overlay(SZTheme.border)
@@ -166,11 +183,13 @@ struct PlanAndSettingsView: View {
 
     private var syllabusSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("12-WEEK SYLLABUS")
+            Text("20-WEEK SYLLABUS")
                 .font(SZTheme.caption())
                 .foregroundStyle(SZTheme.textSecondary)
 
             ForEach(syllabus) { weekPlan in
+                let weekCompletedCount = (1...3).filter { completedSessionKeys.contains("\(weekPlan.week)-\($0)") }.count
+                let isWeekCompleted = weekCompletedCount == 3
                 VStack(alignment: .leading, spacing: 10) {
                     Button {
                         withAnimation(.easeInOut(duration: 0.2)) {
@@ -187,6 +206,14 @@ struct PlanAndSettingsView: View {
                                     .foregroundStyle(SZTheme.textPrimary)
                             }
                             Spacer()
+                            if isWeekCompleted {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .foregroundStyle(SZTheme.mint)
+                            } else if weekCompletedCount > 0 {
+                                Text("\(weekCompletedCount)/3")
+                                    .font(SZTheme.caption())
+                                    .foregroundStyle(SZTheme.mint)
+                            }
                             Image(systemName: expandedWeek == weekPlan.week ? "chevron.up" : "chevron.down")
                                 .foregroundStyle(SZTheme.textSecondary)
                         }
@@ -199,17 +226,24 @@ struct PlanAndSettingsView: View {
                         HStack(spacing: 8) {
                             ForEach(weekPlan.sessions) { session in
                                 let isCurrent = (settings.currentWeek == weekPlan.week && settings.currentSession == session.sessionNumber)
+                                let isDone = completedSessionKeys.contains("\(weekPlan.week)-\(session.sessionNumber)")
                                 Button {
                                     settings.currentWeek = weekPlan.week
                                     settings.currentSession = session.sessionNumber
                                 } label: {
-                                    Text("Session \(session.sessionNumber)")
-                                        .font(SZTheme.caption())
-                                        .foregroundStyle(isCurrent ? SZTheme.background : SZTheme.textPrimary)
-                                        .frame(maxWidth: .infinity)
-                                        .padding(.vertical, 10)
-                                        .background(isCurrent ? SZTheme.mint : SZTheme.surfaceElevated)
-                                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                    HStack(spacing: 4) {
+                                        if isDone {
+                                            Image(systemName: "checkmark.circle.fill")
+                                                .font(.caption2)
+                                        }
+                                        Text("Session \(session.sessionNumber)")
+                                    }
+                                    .font(SZTheme.caption())
+                                    .foregroundStyle(isCurrent ? SZTheme.background : (isDone ? SZTheme.mint : SZTheme.textPrimary))
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 10)
+                                    .background(isCurrent ? SZTheme.mint : SZTheme.surfaceElevated)
+                                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -219,6 +253,25 @@ struct PlanAndSettingsView: View {
                 .szCard(padding: 14)
             }
         }
+    }
+
+    private var resetProgramSection: some View {
+        Button {
+            showResetProgramAlert = true
+        } label: {
+            Text("Reset Program Progress")
+                .font(SZTheme.headline())
+                .foregroundStyle(SZTheme.danger)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+                .background(SZTheme.surface)
+                .clipShape(RoundedRectangle(cornerRadius: SZTheme.buttonRadius, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: SZTheme.buttonRadius, style: .continuous)
+                        .strokeBorder(SZTheme.danger.opacity(0.4), lineWidth: 1)
+                )
+        }
+        .buttonStyle(.plain)
     }
 }
 

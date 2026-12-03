@@ -17,7 +17,7 @@ struct PaceAndBodyFieldsView: View {
                     .font(SZTheme.headline())
                     .foregroundStyle(SZTheme.textPrimary)
                 Spacer()
-                TextField(settings.distanceUnit == .mi ? "e.g. 3.0" : "e.g. 4.8", text: $walkSpeedText)
+                TextField(settings.profileUnit == .mi ? "e.g. 2.5" : "e.g. 4.0", text: $walkSpeedText)
                     .keyboardType(.decimalPad)
                     .multilineTextAlignment(.trailing)
                     .font(SZTheme.metricValue(18))
@@ -25,12 +25,12 @@ struct PaceAndBodyFieldsView: View {
                     .frame(width: 90)
                     .onChange(of: walkSpeedText) { _, newValue in
                         if let val = Double(newValue), val > 0 {
-                            settings.walkSpeedKph = settings.distanceUnit.kphFromSpeed(val)
+                            settings.walkSpeedKph = settings.profileUnit.kphFromSpeed(val)
                         } else if newValue.trimmingCharacters(in: .whitespaces).isEmpty {
                             settings.walkSpeedKph = nil
                         }
                     }
-                Text(settings.distanceUnit.speedUnitLabel)
+                Text(settings.profileUnit.speedUnitLabel)
                     .font(SZTheme.body())
                     .foregroundStyle(SZTheme.textSecondary)
                     .frame(width: 34, alignment: .leading)
@@ -43,7 +43,7 @@ struct PaceAndBodyFieldsView: View {
                     .font(SZTheme.headline())
                     .foregroundStyle(SZTheme.textPrimary)
                 Spacer()
-                TextField(settings.distanceUnit == .mi ? "e.g. 5.0" : "e.g. 8.0", text: $jogSpeedText)
+                TextField(settings.profileUnit == .mi ? "e.g. 5.0" : "e.g. 8.0", text: $jogSpeedText)
                     .keyboardType(.decimalPad)
                     .multilineTextAlignment(.trailing)
                     .font(SZTheme.metricValue(18))
@@ -51,12 +51,12 @@ struct PaceAndBodyFieldsView: View {
                     .frame(width: 90)
                     .onChange(of: jogSpeedText) { _, newValue in
                         if let val = Double(newValue), val > 0 {
-                            settings.jogSpeedKph = settings.distanceUnit.kphFromSpeed(val)
+                            settings.jogSpeedKph = settings.profileUnit.kphFromSpeed(val)
                         } else if newValue.trimmingCharacters(in: .whitespaces).isEmpty {
                             settings.jogSpeedKph = nil
                         }
                     }
-                Text(settings.distanceUnit.speedUnitLabel)
+                Text(settings.profileUnit.speedUnitLabel)
                     .font(SZTheme.body())
                     .foregroundStyle(SZTheme.textSecondary)
                     .frame(width: 34, alignment: .leading)
@@ -69,7 +69,7 @@ struct PaceAndBodyFieldsView: View {
                     .font(SZTheme.headline())
                     .foregroundStyle(SZTheme.textPrimary)
                 Spacer()
-                TextField(settings.distanceUnit == .mi ? "e.g. 165" : "e.g. 75", text: $weightText)
+                TextField(settings.profileUnit == .mi ? "e.g. 165" : "e.g. 75", text: $weightText)
                     .keyboardType(.decimalPad)
                     .multilineTextAlignment(.trailing)
                     .font(SZTheme.metricValue(18))
@@ -77,12 +77,12 @@ struct PaceAndBodyFieldsView: View {
                     .frame(width: 90)
                     .onChange(of: weightText) { _, newValue in
                         if let val = Double(newValue), val > 0 {
-                            settings.weightKg = settings.distanceUnit.kgFromWeight(val)
+                            settings.weightKg = settings.profileUnit.kgFromWeight(val)
                         } else if newValue.trimmingCharacters(in: .whitespaces).isEmpty {
                             settings.weightKg = nil
                         }
                     }
-                Text(settings.distanceUnit.weightUnitLabel)
+                Text(settings.profileUnit.weightUnitLabel)
                     .font(SZTheme.body())
                     .foregroundStyle(SZTheme.textSecondary)
                     .frame(width: 34, alignment: .leading)
@@ -90,7 +90,7 @@ struct PaceAndBodyFieldsView: View {
 
             Divider().overlay(SZTheme.border)
 
-            if settings.distanceUnit == .mi {
+            if settings.profileUnit == .mi {
                 HStack(spacing: 8) {
                     Text("Height")
                         .font(SZTheme.headline())
@@ -151,7 +151,7 @@ struct PaceAndBodyFieldsView: View {
         .onAppear {
             syncFieldsFromSettings()
         }
-        .onChange(of: settings.distanceUnitRaw) { _, _ in
+        .onChange(of: settings.profileUnitRaw) { _, _ in
             syncFieldsFromSettings()
         }
     }
@@ -171,7 +171,7 @@ struct PaceAndBodyFieldsView: View {
     }
 
     private func syncFieldsFromSettings() {
-        let unit = settings.distanceUnit
+        let unit = settings.profileUnit
         if let walkKph = settings.walkSpeedKph, walkKph > 0 {
             walkSpeedText = String(format: "%.1f", unit.speedFromKph(walkKph))
         } else {

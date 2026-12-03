@@ -108,6 +108,20 @@ final class AudioCueManager: NSObject {
         speak(message)
     }
 
+    func announceInclineChange(_ inclinePercent: Double) {
+        playChime(for: .walk)
+        if hapticsEnabled, !isRunningTests {
+            let impact = UIImpactFeedbackGenerator(style: .heavy)
+            impact.prepare()
+            impact.impactOccurred()
+        }
+        guard voiceCuesEnabled, !isRunningTests else { return }
+        let formatted = inclinePercent.truncatingRemainder(dividingBy: 1.0) == 0
+            ? String(format: "%.0f", inclinePercent)
+            : String(format: "%.1f", inclinePercent)
+        speak("Set incline to \(formatted) percent.")
+    }
+
     func speak(_ text: String) {
         guard !isRunningTests else { return }
         if synthesizer.isSpeaking {

@@ -16,7 +16,7 @@ struct OnboardingView: View {
             VStack(spacing: 24) {
                 // Step indicator
                 HStack(spacing: 8) {
-                    ForEach(0..<5, id: \.self) { index in
+                    ForEach(0..<4, id: \.self) { index in
                         Capsule()
                             .fill(index <= step ? SZTheme.mint : SZTheme.border)
                             .frame(height: 4)
@@ -28,9 +28,8 @@ struct OnboardingView: View {
                     VStack(alignment: .leading, spacing: 20) {
                         switch step {
                         case 0: baselineStep
-                        case 1: environmentStep
-                        case 2: finishStyleStep
-                        case 3: pacesAndBodyStep
+                        case 1: finishStyleStep
+                        case 2: pacesAndBodyStep
                         default: zone2Step
                         }
                     }
@@ -47,8 +46,8 @@ struct OnboardingView: View {
                         .buttonStyle(SZSecondaryButtonStyle())
                     }
 
-                    Button(step < 4 ? "Continue" : "Start Training") {
-                        if step < 4 {
+                    Button(step < 3 ? "Continue" : "Start Training") {
+                        if step < 3 {
                             withAnimation(.easeInOut(duration: 0.2)) {
                                 step += 1
                             }
@@ -95,33 +94,6 @@ struct OnboardingView: View {
         }
     }
 
-    private var environmentStep: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("PRIMARY ENVIRONMENT")
-                .font(SZTheme.caption())
-                .foregroundStyle(SZTheme.iceBlue)
-            Text("Where will you run most often?")
-                .font(SZTheme.title(26))
-                .foregroundStyle(SZTheme.textPrimary)
-            Text("You can switch between Outdoor GPS and Treadmill pedometer tracking before any session.")
-                .font(SZTheme.body())
-                .foregroundStyle(SZTheme.textSecondary)
-
-            ForEach(WorkoutEnvironment.allCases, id: \.self) { env in
-                optionCard(
-                    title: env.title,
-                    subtitle: env == .outdoor
-                        ? "Uses GPS for live distance, pace, and Apple Health route mapping."
-                        : "Uses motion cadence & calibrated stride length—no GPS required.",
-                    icon: env.icon,
-                    isSelected: settings.preferredEnvironment == env
-                ) {
-                    settings.preferredEnvironment = env
-                }
-            }
-        }
-    }
-
     private var finishStyleStep: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("5K FINISH STYLE")
@@ -160,13 +132,29 @@ struct OnboardingView: View {
 
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Text("Units")
+                    Text("Distance Units")
                         .font(SZTheme.headline())
                         .foregroundStyle(SZTheme.textPrimary)
                     Spacer()
-                    Picker("Units", selection: $settings.distanceUnitRaw) {
+                    Picker("Distance Units", selection: $settings.distanceUnitRaw) {
                         ForEach(DistanceUnit.allCases, id: \.rawValue) { unit in
-                            Text(unit == .km ? "KM / KG" : "MI / LBS").tag(unit.rawValue)
+                            Text(unit.label.uppercased()).tag(unit.rawValue)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(width: 120)
+                }
+
+                Divider().overlay(SZTheme.border)
+
+                HStack {
+                    Text("Speed & Body Units")
+                        .font(SZTheme.headline())
+                        .foregroundStyle(SZTheme.textPrimary)
+                    Spacer()
+                    Picker("Profile Units", selection: $settings.profileUnitRaw) {
+                        ForEach(DistanceUnit.allCases, id: \.rawValue) { unit in
+                            Text(unit == .km ? "KPH / KG" : "MPH / LBS").tag(unit.rawValue)
                         }
                     }
                     .pickerStyle(.segmented)
@@ -285,6 +273,7 @@ struct OnboardingView: View {
     }
 
     private func completeOnboarding() {
+        settings.preferredEnvironment = .treadmill
         settings.hasCompletedOnboarding = true
         onFinish()
     }

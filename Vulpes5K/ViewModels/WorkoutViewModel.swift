@@ -37,10 +37,14 @@ final class WorkoutViewModel {
     private(set) var jogDistanceMeters: Double = 0
     private var accumulatedSpeedDistanceMeters: Double = 0
     private var accumulatedCaloriesBurned: Double = 0
+    private var accumulatedSegmentDistanceMeters: Double = 0
+    private var lastDeltaDate: Date?
+    private var lastGallowayPaceType: IntervalType = .jog
     private var hasCommittedFinalInterval = false
     private var talkTestFiredForCurrentInterval = false
     private var tickerTask: Task<Void, Never>?
 
+    var inclineBannerText: String?
     var currentTime: Date = Date()
 
     let audioManager: AudioCueManager
@@ -95,12 +99,36 @@ final class WorkoutViewModel {
     }
 
     var currentIntervalRemaining: TimeInterval {
-        max(0, Double(currentInterval.durationSeconds) - currentIntervalElapsed)
+        if let targetDist = currentInterval.distanceMeters, targetDist > 0 {
+            let remainingMeters = max(0, targetDist - accumulatedSegmentDistanceMeters)
+            let speedMps = max(0.1, effectiveSpeedKph(for: activePaceType) * 1000.0 / 3600.0)
+            return remainingMeters / speedMps
+        }
+        return max(0, Double(currentInterval.durationSeconds) - currentIntervalElapsed)
     }
 
     var currentIntervalProgress: Double {
+        if let targetDist = currentInterval.distanceMeters, targetDist > 0 {
+            return min(1.0, max(0.0, accumulatedSegmentDistanceMeters / targetDist))
+        }
         let total = Double(max(1, currentInterval.durationSeconds))
         return min(1.0, max(0.0, currentIntervalElapsed / total))
+    }
+
+    var activePaceType: IntervalType {
+        guard currentInterval.distanceMeters != nil else {
+            return currentInterval.type
+        }
+        if finishStyle == .galloway {
+            let cyclePos = totalElapsedSeconds.truncatingRemainder(dividingBy: 600.0)
+            return cyclePos < 540.0 ? .jog : .walk
+        }
+        return .jog
+    }
+
+    var currentSegmentRemainingMeters: Double? {
+        guard let targetDist = currentInterval.distanceMeters, targetDist > 0 else { return nil }
+        return max(0, targetDist - accumulatedSegmentDistanceMeters)
     }
 
     var totalElapsedSeconds: TimeInterval {
@@ -114,30 +142,42 @@ final class WorkoutViewModel {
     }
 
     var totalRemainingSeconds: TimeInterval {
+        if session.hasDistanceSegments {
+            let speedMps = max(0.1, effectiveSpeedKph(for: activePaceType) * 1000.0 / 3600.0)
+            let afterCurrentMeters = intervals.dropFirst(currentIntervalIndex + 1).reduce(0.0) { $0 + ($1.distanceMeters ?? 0) }
+            return currentIntervalRemaining + (afterCurrentMeters / speedMps)
+        }
         let remainingAfterCurrent = intervals.dropFirst(currentIntervalIndex + 1).reduce(0) { $0 + $1.durationSeconds }
         return currentIntervalRemaining + Double(remainingAfterCurrent)
     }
 
     var usesConfiguredSpeedDistance: Bool {
-        environment == .treadmill && (walkSpeedKph ?? 0) > 0 && (jogSpeedKph ?? 0) > 0
+        environment == .treadmill && (session.hasDistanceSegments || ((walkSpeedKph ?? 0) > 0 && (jogSpeedKph ?? 0) > 0))
     }
 
     var liveDistanceMeters: Double {
+        if session.hasDistanceSegments {
+            return accumulatedSpeedDistanceMeters
+        }
         if usesConfiguredSpeedDistance {
-            let speedMps = (configuredSpeedKph(for: currentInterval.type) ?? 0) * 1000.0 / 3600.0
+            let speedMps = effectiveSpeedKph(for: currentInterval.type) * 1000.0 / 3600.0
             return accumulatedSpeedDistanceMeters + speedMps * currentIntervalElapsed
         }
         return locationManager.totalDistanceMeters
     }
 
     var liveCaloriesBurned: Double {
-        let ratePerMin = effectiveKcalPerMinute(for: currentInterval.type)
+        if session.hasDistanceSegments {
+            return accumulatedCaloriesBurned
+        }
+        let ratePerMin = effectiveKcalPerMinute(for: currentInterval.type, inclinePercent: currentInterval.inclinePercent)
         return accumulatedCaloriesBurned + ratePerMin * (currentIntervalElapsed / 60.0)
     }
 
     var livePaceSecondsPerKm: Double? {
-        if usesConfiguredSpeedDistance, let kph = configuredSpeedKph(for: currentInterval.type), kph > 0 {
-            return 3600.0 / kph
+        if usesConfiguredSpeedDistance {
+            let kph = effectiveSpeedKph(for: activePaceType)
+            if kph > 0 { return 3600.0 / kph }
         }
         return locationManager.currentPaceSecondsPerKm
     }
@@ -147,16 +187,24 @@ final class WorkoutViewModel {
         let now = Date()
         startDate = now
         currentTime = now
+        lastDeltaDate = now
         intervalAnchorDate = now
         workoutAnchorDate = now
         accumulatedIntervalElapsed = 0
         accumulatedWorkoutElapsed = 0
+        accumulatedSegmentDistanceMeters = 0
+        lastGallowayPaceType = .jog
         state = .running
 
         audioManager.startBackgroundKeepAlive()
         locationManager.startTracking(environment: environment, strideCalibrationFactor: strideCalibrationFactor)
         notificationManager.requestPermissionIfNeeded()
-        audioManager.announceInterval(currentInterval)
+        if currentInterval.inclinePercent > 0 {
+            inclineBannerText = String(format: "Set Incline to %.1f%%", currentInterval.inclinePercent)
+            audioManager.announceInclineChange(currentInterval.inclinePercent)
+        } else {
+            audioManager.announceInterval(currentInterval)
+        }
         liveActivityManager.start(
             week: session.week,
             sessionNumber: session.sessionNumber,
@@ -175,6 +223,10 @@ final class WorkoutViewModel {
         guard state == .running else { return }
         let now = Date()
         currentTime = now
+        if session.hasDistanceSegments {
+            accumulateDistanceSegmentDelta(until: now)
+        }
+        lastDeltaDate = nil
         if let anchor = intervalAnchorDate {
             accumulatedIntervalElapsed += now.timeIntervalSince(anchor)
         }
@@ -200,6 +252,7 @@ final class WorkoutViewModel {
         guard state == .paused else { return }
         let now = Date()
         currentTime = now
+        lastDeltaDate = now
         intervalAnchorDate = now
         workoutAnchorDate = now
         state = .running
@@ -225,6 +278,18 @@ final class WorkoutViewModel {
 
     func skipInterval() {
         guard state == .running || state == .paused else { return }
+        if session.hasDistanceSegments {
+            let now = Date()
+            accumulateDistanceSegmentDelta(until: now)
+            let prevIncline = currentInterval.inclinePercent
+            accumulatedSegmentDistanceMeters = 0
+            advanceToNextInterval(at: now, announce: false)
+            if state == .running && abs(currentInterval.inclinePercent - prevIncline) > 0.05 {
+                inclineBannerText = String(format: "Set Incline to %.1f%%", currentInterval.inclinePercent)
+                audioManager.announceInclineChange(currentInterval.inclinePercent)
+            }
+            return
+        }
         let elapsed = currentIntervalElapsed
         commitIntervalMetrics(elapsed: elapsed)
         recordJogSegmentIfNeeded(elapsed: Int(elapsed))
@@ -281,9 +346,13 @@ final class WorkoutViewModel {
 
     func endWorkoutEarly() {
         guard state != .completed else { return }
-        let elapsed = currentIntervalElapsed
-        commitIntervalMetrics(elapsed: elapsed)
-        recordJogSegmentIfNeeded(elapsed: Int(elapsed))
+        if session.hasDistanceSegments {
+            accumulateDistanceSegmentDelta(until: Date())
+        } else {
+            let elapsed = currentIntervalElapsed
+            commitIntervalMetrics(elapsed: elapsed)
+            recordJogSegmentIfNeeded(elapsed: Int(elapsed))
+        }
         hasCommittedFinalInterval = true
         finishWorkout()
     }
@@ -297,6 +366,11 @@ final class WorkoutViewModel {
     func tick(now: Date = Date()) {
         guard state == .running else { return }
         currentTime = now
+
+        if session.hasDistanceSegments {
+            tickDistanceSegments(now: now)
+            return
+        }
 
         // Check Week 12 5.0 km distance goal
         if session.isDistanceGoal,
@@ -391,6 +465,102 @@ final class WorkoutViewModel {
         }
     }
 
+    private func tickDistanceSegments(now: Date) {
+        accumulateDistanceSegmentDelta(until: now)
+
+        // Galloway 9:1 pace transition check
+        let paceNow = activePaceType
+        if finishStyle == .galloway && paceNow != lastGallowayPaceType {
+            lastGallowayPaceType = paceNow
+            let cueInterval = WorkoutInterval(
+                type: paceNow,
+                durationSeconds: paceNow == .jog ? 540 : 60,
+                inclinePercent: currentInterval.inclinePercent
+            )
+            audioManager.announceInterval(cueInterval)
+            liveActivityManager.update(
+                interval: cueInterval,
+                index: currentIntervalIndex,
+                total: intervals.count,
+                remainingSeconds: currentIntervalRemaining,
+                isPaused: false,
+                now: now
+            )
+        }
+
+        // Advance through completed distance segments
+        var advanced = false
+        var previousIncline = currentInterval.inclinePercent
+        while state == .running,
+              let targetDist = currentInterval.distanceMeters,
+              accumulatedSegmentDistanceMeters >= targetDist {
+            let excessDist = accumulatedSegmentDistanceMeters - targetDist
+            let nextIndex = currentIntervalIndex + 1
+            if nextIndex >= intervals.count {
+                hasCommittedFinalInterval = true
+                audioManager.announceCompletion("5.0 kilometers complete! Great work.")
+                finishWorkout()
+                return
+            }
+            previousIncline = currentInterval.inclinePercent
+            currentIntervalIndex = nextIndex
+            accumulatedSegmentDistanceMeters = excessDist
+            accumulatedIntervalElapsed = 0
+            intervalAnchorDate = now
+            advanced = true
+        }
+
+        if advanced && state == .running {
+            let newIncline = currentInterval.inclinePercent
+            if abs(newIncline - previousIncline) > 0.05 {
+                inclineBannerText = String(format: "Set Incline to %.1f%%", newIncline)
+                audioManager.announceInclineChange(newIncline)
+                notificationManager.notifyInclineChange(newIncline, index: currentIntervalIndex, total: intervals.count)
+            }
+            liveActivityManager.update(
+                interval: WorkoutInterval(
+                    type: activePaceType,
+                    durationSeconds: Int(ceil(currentIntervalRemaining)),
+                    inclinePercent: newIncline
+                ),
+                index: currentIntervalIndex,
+                total: intervals.count,
+                remainingSeconds: currentIntervalRemaining,
+                isPaused: false,
+                now: now
+            )
+        }
+    }
+
+    private func accumulateDistanceSegmentDelta(until now: Date) {
+        let prev = lastDeltaDate ?? now
+        let dt = max(0, now.timeIntervalSince(prev))
+        lastDeltaDate = now
+        guard dt > 0 else { return }
+
+        let paceType = activePaceType
+        let speedKph = effectiveSpeedKph(for: paceType)
+        let speedMps = speedKph * 1000.0 / 3600.0
+        let dist = speedMps * dt
+        accumulatedSegmentDistanceMeters += dist
+        accumulatedSpeedDistanceMeters += dist
+
+        if paceType == .jog {
+            jogDistanceMeters += dist
+            jogDurationSeconds += Int(dt.rounded())
+        }
+
+        let kcalRate = effectiveKcalPerMinute(for: paceType, inclinePercent: currentInterval.inclinePercent)
+        accumulatedCaloriesBurned += kcalRate * (dt / 60.0)
+    }
+
+    private func effectiveSpeedKph(for type: IntervalType) -> Double {
+        if let configured = configuredSpeedKph(for: type) {
+            return configured
+        }
+        return (type == .jog) ? CalorieCalculator.defaultJogSpeedKph : CalorieCalculator.defaultWalkSpeedKph
+    }
+
     private func configuredSpeedKph(for type: IntervalType) -> Double? {
         switch type {
         case .jog:
@@ -402,7 +572,7 @@ final class WorkoutViewModel {
         }
     }
 
-    private func effectiveKcalPerMinute(for type: IntervalType) -> Double {
+    private func effectiveKcalPerMinute(for type: IntervalType, inclinePercent: Double = 0.0) -> Double {
         let speedKph: Double
         if let configured = configuredSpeedKph(for: type) {
             speedKph = configured
@@ -414,6 +584,7 @@ final class WorkoutViewModel {
         return CalorieCalculator.kcalPerMinute(
             intervalType: type,
             speedKph: speedKph,
+            inclinePercent: inclinePercent,
             weightKg: weightKg,
             heightCm: heightCm,
             age: userAge
@@ -421,11 +592,13 @@ final class WorkoutViewModel {
     }
 
     private func commitIntervalMetrics(elapsed: TimeInterval) {
+        guard !session.hasDistanceSegments else { return }
         let clampedElapsed = max(0, elapsed)
-        if usesConfiguredSpeedDistance, let kph = configuredSpeedKph(for: currentInterval.type) {
+        if usesConfiguredSpeedDistance {
+            let kph = effectiveSpeedKph(for: currentInterval.type)
             accumulatedSpeedDistanceMeters += (kph * 1000.0 / 3600.0) * clampedElapsed
         }
-        accumulatedCaloriesBurned += effectiveKcalPerMinute(for: currentInterval.type) * (clampedElapsed / 60.0)
+        accumulatedCaloriesBurned += effectiveKcalPerMinute(for: currentInterval.type, inclinePercent: currentInterval.inclinePercent) * (clampedElapsed / 60.0)
     }
 
     private func recordJogSegmentIfNeeded(elapsed: Int) {

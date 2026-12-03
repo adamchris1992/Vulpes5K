@@ -18,6 +18,7 @@ struct TrainView: View {
     private var estimatedSessionCalories: Int {
         let kcal = CalorieCalculator.estimatedCalories(
             for: currentTemplate.intervals,
+            finishStyle: settings.finishStyle,
             walkSpeedKph: settings.walkSpeedKph,
             jogSpeedKph: settings.jogSpeedKph,
             weightKg: settings.weightKg,
@@ -42,7 +43,6 @@ struct TrainView: View {
                         }
 
                         heroSessionCard
-                        environmentToggle
                         startButton
                     }
                     .padding(.horizontal, SZTheme.outerPadding)
@@ -51,7 +51,8 @@ struct TrainView: View {
             }
             .navigationBarHidden(true)
             .onAppear {
-                selectedEnvironment = settings.preferredEnvironment
+                selectedEnvironment = .treadmill
+                settings.preferredEnvironment = .treadmill
             }
         }
     }
@@ -71,8 +72,8 @@ struct TrainView: View {
 
     private var phaseProgressBar: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 4) {
-                ForEach(1...12, id: \.self) { week in
+            HStack(spacing: 3) {
+                ForEach(1...20, id: \.self) { week in
                     Capsule()
                         .fill(week <= settings.currentWeek ? phaseColor(for: week) : SZTheme.border)
                         .frame(height: 6)
@@ -170,42 +171,25 @@ struct TrainView: View {
                     .font(SZTheme.body())
                     .foregroundStyle(SZTheme.textSecondary)
             }
+
+            if currentTemplate.isInclinePhase {
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "arrow.up.right")
+                        .foregroundStyle(SZTheme.amber)
+                    Text("If HR exceeds Zone 2 ceiling on an incline, reduce jog speed by 0.2–0.5 mph rather than lowering the incline.")
+                        .font(SZTheme.caption())
+                        .foregroundStyle(SZTheme.textSecondary)
+                }
+            }
         }
         .szCard()
     }
 
-    private var environmentToggle: some View {
-        HStack(spacing: 8) {
-            ForEach(WorkoutEnvironment.allCases, id: \.self) { env in
-                Button {
-                    selectedEnvironment = env
-                    settings.preferredEnvironment = env
-                } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: env.icon)
-                        Text(env.title)
-                    }
-                    .font(SZTheme.headline())
-                    .foregroundStyle(selectedEnvironment == env ? SZTheme.background : SZTheme.textSecondary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
-                    .background(selectedEnvironment == env ? SZTheme.textPrimary : SZTheme.surface)
-                    .clipShape(RoundedRectangle(cornerRadius: SZTheme.buttonRadius, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: SZTheme.buttonRadius, style: .continuous)
-                            .strokeBorder(SZTheme.border, lineWidth: selectedEnvironment == env ? 0 : 1)
-                    )
-                }
-                .buttonStyle(.plain)
-            }
-        }
-    }
-
     private var startButton: some View {
         Button {
-            onStartWorkout(currentTemplate, selectedEnvironment)
+            onStartWorkout(currentTemplate, .treadmill)
         } label: {
-            Label("Start Workout", systemImage: "play.fill")
+            Label("Start Treadmill Session", systemImage: "play.fill")
         }
         .buttonStyle(SZPrimaryButtonStyle(accent: SZTheme.mint))
     }
@@ -226,7 +210,8 @@ struct TrainView: View {
         case 1...3: return SZTheme.iceBlue
         case 4...6: return SZTheme.mint
         case 7...9: return SZTheme.amber
-        default: return SZTheme.violet
+        case 10...12: return SZTheme.violet
+        default: return SZTheme.danger
         }
     }
 

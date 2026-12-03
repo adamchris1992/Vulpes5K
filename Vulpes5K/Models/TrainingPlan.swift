@@ -159,6 +159,7 @@ enum TrainingPhase: String, Codable, CaseIterable, Sendable {
     case aerobicBase = "Aerobic Base"
     case enduranceBridge = "Endurance Bridge"
     case distanceMastery = "Distance Mastery"
+    case treadmillIncline = "Treadmill Incline"
 
     var numberLabel: String {
         switch self {
@@ -167,6 +168,7 @@ enum TrainingPhase: String, Codable, CaseIterable, Sendable {
         case .aerobicBase: return "Phase 2"
         case .enduranceBridge: return "Phase 3"
         case .distanceMastery: return "Phase 4"
+        case .treadmillIncline: return "Phase 5"
         }
     }
 }
@@ -217,11 +219,21 @@ struct WorkoutInterval: Identifiable, Hashable, Sendable {
     let id: UUID
     let type: IntervalType
     let durationSeconds: Int
+    let distanceMeters: Double?
+    let inclinePercent: Double
 
-    init(id: UUID = UUID(), type: IntervalType, durationSeconds: Int) {
+    init(
+        id: UUID = UUID(),
+        type: IntervalType,
+        durationSeconds: Int = 0,
+        distanceMeters: Double? = nil,
+        inclinePercent: Double = 0.0
+    ) {
         self.id = id
         self.type = type
         self.durationSeconds = durationSeconds
+        self.distanceMeters = distanceMeters
+        self.inclinePercent = min(15.0, max(0.0, inclinePercent))
     }
 }
 
@@ -241,6 +253,14 @@ struct SessionTemplate: Identifiable, Hashable, Sendable {
 
     var mainIntervalsCount: Int {
         intervals.filter { $0.type == .jog || $0.type == .walk }.count
+    }
+
+    var isInclinePhase: Bool {
+        week >= 13
+    }
+
+    var hasDistanceSegments: Bool {
+        intervals.contains { ($0.distanceMeters ?? 0) > 0 }
     }
 }
 
@@ -266,13 +286,23 @@ enum TrainingCurriculum {
         for week in 1...12 {
             weeks.append(buildWeek(week, finishStyle: finishStyle))
         }
+        for week in 13...20 {
+            weeks.append(buildInclineWeek(week, finishStyle: finishStyle))
+        }
         return weeks
     }
 
     static func session(week: Int, sessionNumber: Int, finishStyle: FinishStyle) -> SessionTemplate {
-        let clampedWeek = max(0, min(12, week))
+        let clampedWeek = max(0, min(20, week))
         let clampedSession = max(1, min(3, sessionNumber))
-        let weekPlan = clampedWeek == 0 ? weekZero() : buildWeek(clampedWeek, finishStyle: finishStyle)
+        let weekPlan: WeekPlan
+        if clampedWeek == 0 {
+            weekPlan = weekZero()
+        } else if clampedWeek <= 12 {
+            weekPlan = buildWeek(clampedWeek, finishStyle: finishStyle)
+        } else {
+            weekPlan = buildInclineWeek(clampedWeek, finishStyle: finishStyle)
+        }
         return weekPlan.sessions[clampedSession - 1]
     }
 
@@ -401,6 +431,122 @@ enum TrainingCurriculum {
         result.append(WorkoutInterval(type: .coolDown, durationSeconds: coolDownSeconds))
         return result
     }
+
+    private static func hillSegment(km: Double, incline: Double) -> WorkoutInterval {
+        WorkoutInterval(
+            type: .jog,
+            durationSeconds: 0,
+            distanceMeters: km * 1000.0,
+            inclinePercent: incline
+        )
+    }
+
+    private static func repeatedHill(peakKm: Double, peakIncline: Double, flatKm: Double, count: Int) -> [WorkoutInterval] {
+        var result: [WorkoutInterval] = []
+        result.reserveCapacity(count * 2)
+        for _ in 0..<count {
+            result.append(hillSegment(km: peakKm, incline: peakIncline))
+            result.append(hillSegment(km: flatKm, incline: 0.0))
+        }
+        return result
+    }
+
+    private static func buildInclineWeek(_ week: Int, finishStyle: FinishStyle) -> WeekPlan {
+        let styleSuffix = finishStyle == .galloway ? " • Galloway 9:1" : ""
+        let (title, summary, s1Incline, s2Summary, s2Segments): (String, String, Double, String, [WorkoutInterval]) = {
+            switch week {
+            case 13:
+                let s2 = [hillSegment(km: 1.0, incline: 0.0)]
+                    + repeatedHill(peakKm: 0.5, peakIncline: 2.0, flatKm: 0.25, count: 4)
+                    + [hillSegment(km: 1.0, incline: 0.0)]
+                return ("Week 13", "Steady 1.0% / Rolling 2.0%\(styleSuffix)", 1.0, "Rolling 2.0% Hills (5.0 km)\(styleSuffix)", s2)
+            case 14:
+                let s2 = [hillSegment(km: 1.0, incline: 0.0)]
+                    + repeatedHill(peakKm: 0.5, peakIncline: 3.0, flatKm: 0.25, count: 4)
+                    + [hillSegment(km: 1.0, incline: 0.0)]
+                return ("Week 14", "Steady 1.5% / Rolling 3.0%\(styleSuffix)", 1.5, "Rolling 3.0% Hills (5.0 km)\(styleSuffix)", s2)
+            case 15:
+                let s2 = [hillSegment(km: 0.75, incline: 0.0)]
+                    + repeatedHill(peakKm: 0.5, peakIncline: 4.0, flatKm: 0.25, count: 5)
+                    + [hillSegment(km: 0.5, incline: 0.0)]
+                return ("Week 15", "Steady 2.0% / Rolling 4.0%\(styleSuffix)", 2.0, "Rolling 4.0% Hills (5.0 km)\(styleSuffix)", s2)
+            case 16:
+                let s2 = [hillSegment(km: 1.0, incline: 0.0)]
+                    + repeatedHill(peakKm: 0.5, peakIncline: 3.0, flatKm: 0.5, count: 3)
+                    + [hillSegment(km: 1.0, incline: 0.0)]
+                return ("Week 16 • Deload", "Deload: 1.5% / Rolling 3.0%\(styleSuffix)", 1.5, "Deload Rolling 3.0% (5.0 km)\(styleSuffix)", s2)
+            case 17:
+                let s2 = [hillSegment(km: 0.75, incline: 0.0)]
+                    + repeatedHill(peakKm: 0.5, peakIncline: 5.0, flatKm: 0.25, count: 5)
+                    + [hillSegment(km: 0.5, incline: 0.0)]
+                return ("Week 17", "Steady 2.5% / Rolling 5.0%\(styleSuffix)", 2.5, "Rolling 5.0% Hills (5.0 km)\(styleSuffix)", s2)
+            case 18:
+                let s2 = [hillSegment(km: 0.75, incline: 0.0)]
+                    + repeatedHill(peakKm: 0.6, peakIncline: 6.0, flatKm: 0.3, count: 4)
+                    + [hillSegment(km: 0.65, incline: 0.0)]
+                return ("Week 18", "Steady 3.0% / Rolling 6.0%\(styleSuffix)", 3.0, "Rolling 6.0% Hills (5.0 km)\(styleSuffix)", s2)
+            case 19:
+                let s2 = [hillSegment(km: 0.75, incline: 0.0)]
+                    + repeatedHill(peakKm: 0.5, peakIncline: 7.0, flatKm: 0.4, count: 4)
+                    + [hillSegment(km: 0.65, incline: 0.0)]
+                return ("Week 19", "Steady 3.5% / Rolling 7.0%\(styleSuffix)", 3.5, "Rolling 7.0% Hills (5.0 km)\(styleSuffix)", s2)
+            default: // Week 20 Peak
+                let s2 = [
+                    hillSegment(km: 0.5, incline: 0.0),
+                    hillSegment(km: 0.5, incline: 3.0),
+                    hillSegment(km: 0.2, incline: 0.0),
+                    hillSegment(km: 0.5, incline: 5.0),
+                    hillSegment(km: 0.2, incline: 0.0),
+                    hillSegment(km: 0.5, incline: 8.0),
+                    hillSegment(km: 0.2, incline: 0.0),
+                    hillSegment(km: 0.5, incline: 5.0),
+                    hillSegment(km: 0.2, incline: 0.0),
+                    hillSegment(km: 0.5, incline: 3.0),
+                    hillSegment(km: 1.2, incline: 0.0)
+                ]
+                return ("Week 20 • Peak", "Steady 4.0% / Hill Pyramid 8.0%\(styleSuffix)", 4.0, "Hill Pyramid 3%→8%→3% (5.0 km)\(styleSuffix)", s2)
+            }
+        }()
+
+        let s1 = SessionTemplate(
+            id: "w\(week)-s1",
+            week: week,
+            sessionNumber: 1,
+            phase: .treadmillIncline,
+            summary: String(format: "Steady Hill %.1f%% (5.0 km)\(styleSuffix)", s1Incline),
+            intervals: [hillSegment(km: 5.0, incline: s1Incline)],
+            isDistanceGoal: true,
+            targetDistanceMeters: goal5KMeters
+        )
+        let s2 = SessionTemplate(
+            id: "w\(week)-s2",
+            week: week,
+            sessionNumber: 2,
+            phase: .treadmillIncline,
+            summary: s2Summary,
+            intervals: s2Segments,
+            isDistanceGoal: true,
+            targetDistanceMeters: goal5KMeters
+        )
+        let s3 = SessionTemplate(
+            id: "w\(week)-s3",
+            week: week,
+            sessionNumber: 3,
+            phase: .treadmillIncline,
+            summary: "Flat Recovery 0.0% (5.0 km)\(styleSuffix)",
+            intervals: [hillSegment(km: 5.0, incline: 0.0)],
+            isDistanceGoal: true,
+            targetDistanceMeters: goal5KMeters
+        )
+
+        return WeekPlan(
+            week: week,
+            phase: .treadmillIncline,
+            title: title,
+            summary: summary,
+            sessions: [s1, s2, s3]
+        )
+    }
 }
 
 struct StrengthExercise: Identifiable, Sendable {
@@ -448,14 +594,15 @@ struct StrengthExercise: Identifiable, Sendable {
 }
 
 enum CalorieCalculator: Sendable {
-    static let defaultWalkSpeedKph: Double = 4.828032 // 3.0 mph
-    static let defaultJogSpeedKph: Double = 8.04672   // 5.0 mph
+    static let defaultWalkSpeedKph: Double = 2.5 * 1.609344 // 2.5 mph (4.02336 kph)
+    static let defaultJogSpeedKph: Double = 5.0 * 1.609344  // 5.0 mph (8.04672 kph)
 
     /// Estimates calories burned per minute using ACSM walking/running VO2 equations
-    /// scaled by Mifflin-St Jeor resting metabolic rate (incorporating weight, height, and age).
+    /// (with treadmill incline grade) scaled by Mifflin-St Jeor resting metabolic rate.
     static func kcalPerMinute(
         intervalType: IntervalType,
         speedKph: Double,
+        inclinePercent: Double = 0.0,
         weightKg: Double?,
         heightCm: Double?,
         age: Int?
@@ -470,12 +617,13 @@ enum CalorieCalculator: Sendable {
         guard speedKph > 0 else { return restingKcalPerMin }
 
         let speedMetersPerMin = speedKph * 1000.0 / 60.0
+        let grade = min(0.15, max(0.0, inclinePercent / 100.0))
         let vo2: Double
         switch intervalType {
         case .jog:
-            vo2 = 0.2 * speedMetersPerMin + 3.5
+            vo2 = 3.5 + (0.2 * speedMetersPerMin) + (0.9 * speedMetersPerMin * grade)
         case .warmUp, .walk, .coolDown:
-            vo2 = 0.1 * speedMetersPerMin + 3.5
+            vo2 = 3.5 + (0.1 * speedMetersPerMin) + (1.8 * speedMetersPerMin * grade)
         }
         let met = max(1.0, vo2 / 3.5)
         return met * restingKcalPerMin
@@ -483,23 +631,59 @@ enum CalorieCalculator: Sendable {
 
     static func estimatedCalories(
         for intervals: [WorkoutInterval],
+        finishStyle: FinishStyle = .continuous,
         walkSpeedKph: Double?,
         jogSpeedKph: Double?,
         weightKg: Double?,
         heightCm: Double?,
         age: Int?
     ) -> Double {
-        intervals.reduce(0.0) { total, interval in
-            let speedKph: Double
-            switch interval.type {
-            case .jog:
-                speedKph = (jogSpeedKph ?? 0) > 0 ? jogSpeedKph! : defaultJogSpeedKph
-            case .warmUp, .walk, .coolDown:
-                speedKph = (walkSpeedKph ?? 0) > 0 ? walkSpeedKph! : defaultWalkSpeedKph
+        let effectiveWalkKph = (walkSpeedKph ?? 0) > 0 ? walkSpeedKph! : defaultWalkSpeedKph
+        let effectiveJogKph = (jogSpeedKph ?? 0) > 0 ? jogSpeedKph! : defaultJogSpeedKph
+
+        return intervals.reduce(0.0) { total, interval in
+            if let distMeters = interval.distanceMeters, distMeters > 0 {
+                if finishStyle == .galloway {
+                    // Galloway 9:1 = 90% jog time, 10% walk time
+                    let avgSpeedMps = (0.9 * effectiveJogKph + 0.1 * effectiveWalkKph) * 1000.0 / 3600.0
+                    let totalMinutes = (distMeters / max(0.1, avgSpeedMps)) / 60.0
+                    let jogRate = kcalPerMinute(
+                        intervalType: .jog,
+                        speedKph: effectiveJogKph,
+                        inclinePercent: interval.inclinePercent,
+                        weightKg: weightKg,
+                        heightCm: heightCm,
+                        age: age
+                    )
+                    let walkRate = kcalPerMinute(
+                        intervalType: .walk,
+                        speedKph: effectiveWalkKph,
+                        inclinePercent: interval.inclinePercent,
+                        weightKg: weightKg,
+                        heightCm: heightCm,
+                        age: age
+                    )
+                    return total + (0.9 * jogRate + 0.1 * walkRate) * totalMinutes
+                } else {
+                    let speedMps = effectiveJogKph * 1000.0 / 3600.0
+                    let minutes = (distMeters / max(0.1, speedMps)) / 60.0
+                    let rate = kcalPerMinute(
+                        intervalType: .jog,
+                        speedKph: effectiveJogKph,
+                        inclinePercent: interval.inclinePercent,
+                        weightKg: weightKg,
+                        heightCm: heightCm,
+                        age: age
+                    )
+                    return total + rate * minutes
+                }
             }
+
+            let speedKph = (interval.type == .jog) ? effectiveJogKph : effectiveWalkKph
             let rate = kcalPerMinute(
                 intervalType: interval.type,
                 speedKph: speedKph,
+                inclinePercent: interval.inclinePercent,
                 weightKg: weightKg,
                 heightCm: heightCm,
                 age: age

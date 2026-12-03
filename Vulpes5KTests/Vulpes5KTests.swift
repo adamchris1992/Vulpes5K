@@ -5,8 +5,9 @@ import XCTest
 @MainActor
 final class Vulpes5KTests: XCTestCase {
     func testCurriculumIncludesWeekZeroWhenEnabled() {
+        // Week 0 + Weeks 1..20 = 21 weeks
         let plan = TrainingCurriculum.generatePlan(includeWeekZero: true, finishStyle: .continuous)
-        XCTAssertEqual(plan.count, 13)
+        XCTAssertEqual(plan.count, 21)
         XCTAssertEqual(plan.first?.week, 0)
         XCTAssertEqual(plan.first?.sessions.count, 3)
 
@@ -175,5 +176,72 @@ final class Vulpes5KTests: XCTestCase {
         XCTAssertEqual(vm.currentInterval.type, .walk)
         XCTAssertEqual(vm.currentIntervalElapsed, 70.0, accuracy: 0.5)
         XCTAssertEqual(vm.jogDurationSeconds, 30)
+    }
+
+    func testInclinePhaseWeeks13To20CurriculumAndCalories() {
+        for week in 13...20 {
+            for sessionNum in 1...3 {
+                let s = TrainingCurriculum.session(week: week, sessionNumber: sessionNum, finishStyle: .continuous)
+                XCTAssertTrue(s.isInclinePhase)
+                XCTAssertTrue(s.hasDistanceSegments)
+                let totalMeters = s.intervals.reduce(0.0) { $0 + ($1.distanceMeters ?? 0) }
+                XCTAssertEqual(totalMeters, 5000.0, accuracy: 0.01, "Week \(week) Session \(sessionNum) must total 5.0 km")
+            }
+            let s3 = TrainingCurriculum.session(week: week, sessionNumber: 3, finishStyle: .continuous)
+            XCTAssertEqual(s3.intervals.first?.inclinePercent ?? -1, 0.0, accuracy: 0.001)
+        }
+
+        let peakPyramid = TrainingCurriculum.session(week: 20, sessionNumber: 2, finishStyle: .continuous)
+        XCTAssertEqual(peakPyramid.intervals.count, 11)
+        XCTAssertEqual(peakPyramid.intervals.map(\.inclinePercent).max() ?? 0, 8.0, accuracy: 0.001)
+
+        // Incline increases ACSM calorie burn
+        let flatRate = CalorieCalculator.kcalPerMinute(intervalType: .jog, speedKph: 8.04672, inclinePercent: 0.0, weightKg: 75, heightCm: 175, age: 32)
+        let hillRate = CalorieCalculator.kcalPerMinute(intervalType: .jog, speedKph: 8.04672, inclinePercent: 5.0, weightKg: 75, heightCm: 175, age: 32)
+        XCTAssertGreaterThan(hillRate, flatRate)
+
+        let w13s1 = TrainingCurriculum.session(week: 13, sessionNumber: 1, finishStyle: .continuous)
+        let w13s3 = TrainingCurriculum.session(week: 13, sessionNumber: 3, finishStyle: .continuous)
+        let s1Cal = CalorieCalculator.estimatedCalories(for: w13s1.intervals, finishStyle: .continuous, walkSpeedKph: nil, jogSpeedKph: nil, weightKg: 75, heightCm: 175, age: 32)
+        let s3Cal = CalorieCalculator.estimatedCalories(for: w13s3.intervals, finishStyle: .continuous, walkSpeedKph: nil, jogSpeedKph: nil, weightKg: 75, heightCm: 175, age: 32)
+        XCTAssertGreaterThan(s1Cal, s3Cal)
+    }
+
+    func testInclineDistanceSegmentAdvancementAndSession20Cap() {
+        let s2 = TrainingCurriculum.session(week: 13, sessionNumber: 2, finishStyle: .galloway)
+        let vm = WorkoutViewModel(
+            session: s2,
+            environment: .treadmill,
+            finishStyle: .galloway,
+            walkSpeedKph: 4.02336,
+            jogSpeedKph: 8.04672,
+            weightKg: 75.0,
+            heightCm: 175.0,
+            userAge: 32,
+            audioManager: AudioCueManager(),
+            locationManager: LocationPedometerManager()
+        )
+        vm.start(strideCalibrationFactor: 1.0)
+        XCTAssertEqual(vm.currentIntervalIndex, 0)
+        XCTAssertEqual(vm.currentInterval.inclinePercent, 0.0, accuracy: 0.001)
+
+        // At 8.04672 kph (5.0 mph = 2.2352 m/s), 1000 m takes ~447.39s -> 460s crosses into segment 1 (2.0% incline)
+        vm.tick(now: vm.startDate.addingTimeInterval(460))
+        XCTAssertEqual(vm.currentIntervalIndex, 1)
+        XCTAssertEqual(vm.currentInterval.inclinePercent, 2.0, accuracy: 0.001)
+        XCTAssertEqual(vm.inclineBannerText, "Set Incline to 2.0%")
+        XCTAssertGreaterThan(vm.liveCaloriesBurned, 0)
+
+        // Verify progression unlocks Week 13 and caps at Week 20
+        let settings = UserSettings(currentWeek: 12, currentSession: 3)
+        settings.advanceSession(repeatCurrentWeek: false)
+        XCTAssertEqual(settings.currentWeek, 13)
+        XCTAssertEqual(settings.currentSession, 1)
+
+        settings.currentWeek = 20
+        settings.currentSession = 3
+        settings.advanceSession(repeatCurrentWeek: false)
+        XCTAssertEqual(settings.currentWeek, 20)
+        XCTAssertEqual(settings.currentSession, 1)
     }
 }

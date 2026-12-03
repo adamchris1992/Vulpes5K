@@ -15,7 +15,16 @@ final class NotificationManager {
         guard !isRunningTests else { return }
         let title = interval.type.title
         let durationPhrase = AudioCueManager.formattedDurationPhrase(seconds: interval.durationSeconds)
-        let body = "\(durationPhrase) • Interval \(index + 1) of \(total)"
+        let body = interval.inclinePercent > 0
+            ? "\(durationPhrase) • \(String(format: "%.1f%%", interval.inclinePercent)) incline • \(index + 1) of \(total)"
+            : "\(durationPhrase) • Interval \(index + 1) of \(total)"
+        Self.scheduleBanner(identifier: notificationIdentifier, title: title, body: body)
+    }
+
+    func notifyInclineChange(_ inclinePercent: Double, index: Int, total: Int) {
+        guard !isRunningTests else { return }
+        let title = String(format: "Set Incline to %.1f%%", inclinePercent)
+        let body = "Segment \(index + 1) of \(total)"
         Self.scheduleBanner(identifier: notificationIdentifier, title: title, body: body)
     }
 

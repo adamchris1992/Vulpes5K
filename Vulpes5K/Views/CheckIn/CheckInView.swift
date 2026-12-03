@@ -42,11 +42,6 @@ struct CheckInView: View {
                         summaryStat(label: "STRENGTH", value: strengthCompleted ? "Done" : "Skipped")
                     }
 
-                    // Treadmill Calibration Prompt
-                    if workoutVM.environment == .treadmill {
-                        treadmillCalibrationCard
-                    }
-
                     // RPE Slider
                     rpeCard
 
@@ -92,34 +87,6 @@ struct CheckInView: View {
         }
         .frame(maxWidth: .infinity)
         .szCard(padding: 12)
-    }
-
-    private var treadmillCalibrationCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("TREADMILL CALIBRATION")
-                .font(SZTheme.caption())
-                .foregroundStyle(SZTheme.iceBlue)
-            Text("Enter your treadmill console's exact distance (\(settings.distanceUnit.label)) to refine future indoor accuracy.")
-                .font(SZTheme.body())
-                .foregroundStyle(SZTheme.textSecondary)
-
-            HStack {
-                Text("Console Distance")
-                    .font(SZTheme.headline())
-                    .foregroundStyle(SZTheme.textPrimary)
-                Spacer()
-                TextField("Optional", text: $consoleDistanceText)
-                    .keyboardType(.decimalPad)
-                    .multilineTextAlignment(.trailing)
-                    .font(SZTheme.metricValue(20))
-                    .foregroundStyle(SZTheme.textPrimary)
-                    .frame(width: 100)
-                Text(settings.distanceUnit.label)
-                    .font(SZTheme.body())
-                    .foregroundStyle(SZTheme.textSecondary)
-            }
-        }
-        .szCard()
     }
 
     private var rpeCard: some View {
