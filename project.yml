@@ -13,6 +13,8 @@ settings:
     TARGETED_DEVICE_FAMILY: "1"
     IPHONEOS_DEPLOYMENT_TARGET: "17.0"
     ENABLE_USER_SCRIPT_SANDBOXING: YES
+    APP_PP_UUID: ""
+    WIDGET_PP_UUID: ""
 
 targets:
   Vulpes5K:
@@ -20,12 +22,15 @@ targets:
     platform: iOS
     sources:
       - path: Vulpes5K
+    dependencies:
+      - target: Vulpes5KWidgets
     entitlements:
       path: Vulpes5K/Vulpes5K.entitlements
     info:
       path: Vulpes5K/Info.plist
       properties:
         CFBundleDisplayName: Vulpes5K
+        NSSupportsLiveActivities: true
         UILaunchScreen:
           UIColorName: ""
         UISupportedInterfaceOrientations:
@@ -47,6 +52,27 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         DEVELOPMENT_TEAM: ""
         CODE_SIGN_STYLE: Automatic
+        PROVISIONING_PROFILE_SPECIFIER: "$(APP_PP_UUID)"
+
+  Vulpes5KWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Vulpes5KWidgets
+      - path: Vulpes5K/Shared
+    info:
+      path: Vulpes5KWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Vulpes5KWidgets
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vulpes.vulpes5k.widgets
+        INFOPLIST_FILE: Vulpes5KWidgets/Info.plist
+        DEVELOPMENT_TEAM: ""
+        CODE_SIGN_STYLE: Automatic
+        PROVISIONING_PROFILE_SPECIFIER: "$(WIDGET_PP_UUID)"
 
   Vulpes5KTests:
     type: bundle.unit-test

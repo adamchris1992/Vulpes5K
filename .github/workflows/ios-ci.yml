@@ -15,6 +15,7 @@ env:
   PROJECT_NAME: Vulpes5K
   SCHEME_NAME: Vulpes5K
   BUNDLE_ID: com.vulpes.vulpes5k
+  WIDGET_BUNDLE_ID: com.vulpes.vulpes5k.widgets
 
 jobs:
   build-and-sign:
@@ -39,27 +40,34 @@ jobs:
             -destination "platform=iOS Simulator,id=$DESTINATION" \
             CODE_SIGNING_ALLOWED=NO
 
-      - name: Import Apple Signing Certificate & Provisioning Profile
+      - name: Import Apple Signing Certificate & Provisioning Profiles
         env:
           BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
           P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
           BUILD_PROVISION_PROFILE_BASE64: ${{ secrets.BUILD_PROVISION_PROFILE_BASE64 }}
+          BUILD_WIDGET_PROVISION_PROFILE_BASE64: ${{ secrets.BUILD_WIDGET_PROVISION_PROFILE_BASE64 }}
           KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
         run: |
           CERTIFICATE_PATH="$RUNNER_TEMP/build_certificate.p12"
-          PP_PATH="$RUNNER_TEMP/build_pp.mobileprovision"
+          APP_PP_PATH="$RUNNER_TEMP/app_pp.mobileprovision"
+          WIDGET_PP_PATH="$RUNNER_TEMP/widget_pp.mobileprovision"
           KEYCHAIN_PATH="$RUNNER_TEMP/app-signing.keychain-db"
 
           echo -n "$BUILD_CERTIFICATE_BASE64" | base64 --decode -o "$CERTIFICATE_PATH"
-          echo -n "$BUILD_PROVISION_PROFILE_BASE64" | base64 --decode -o "$PP_PATH"
+          echo -n "$BUILD_PROVISION_PROFILE_BASE64" | base64 --decode -o "$APP_PP_PATH"
+          echo -n "$BUILD_WIDGET_PROVISION_PROFILE_BASE64" | base64 --decode -o "$WIDGET_PP_PATH"
 
-          # Extract Provisioning Profile UUID and Team ID
-          security cms -D -i "$PP_PATH" > "$RUNNER_TEMP/profile.plist"
-          PP_UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$RUNNER_TEMP/profile.plist")
-          TEAM_ID=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$RUNNER_TEMP/profile.plist")
+          # Extract Provisioning Profile UUIDs and Team ID
+          security cms -D -i "$APP_PP_PATH" > "$RUNNER_TEMP/app_profile.plist"
+          PP_UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$RUNNER_TEMP/app_profile.plist")
+          TEAM_ID=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$RUNNER_TEMP/app_profile.plist")
+
+          security cms -D -i "$WIDGET_PP_PATH" > "$RUNNER_TEMP/widget_profile.plist"
+          WIDGET_PP_UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$RUNNER_TEMP/widget_profile.plist")
 
           mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
-          cp "$PP_PATH" ~/Library/MobileDevice/Provisioning\ Profiles/"$PP_UUID".mobileprovision
+          cp "$APP_PP_PATH" ~/Library/MobileDevice/Provisioning\ Profiles/"$PP_UUID".mobileprovision
+          cp "$WIDGET_PP_PATH" ~/Library/MobileDevice/Provisioning\ Profiles/"$WIDGET_PP_UUID".mobileprovision
 
           # Create temporary keychain
           security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
@@ -72,6 +80,7 @@ jobs:
           security list-keychains -d user -s "$KEYCHAIN_PATH" login.keychain-db
 
           echo "PP_UUID=$PP_UUID" >> "$GITHUB_ENV"
+          echo "WIDGET_PP_UUID=$WIDGET_PP_UUID" >> "$GITHUB_ENV"
           echo "TEAM_ID=$TEAM_ID" >> "$GITHUB_ENV"
 
       - name: Archive & Export Signed .ipa
@@ -85,8 +94,8 @@ jobs:
             DEVELOPMENT_TEAM="$TEAM_ID" \
             CODE_SIGN_STYLE=Manual \
             CODE_SIGN_IDENTITY="Apple Development" \
-            PROVISIONING_PROFILE_SPECIFIER="$PP_UUID" \
-            PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID"
+            APP_PP_UUID="$PP_UUID" \
+            WIDGET_PP_UUID="$WIDGET_PP_UUID"
 
           cat <<EOF > "$RUNNER_TEMP/ExportOptions.plist"
           <?xml version="1.0" encoding="UTF-8"?>
@@ -103,6 +112,8 @@ jobs:
             <dict>
               <key>${BUNDLE_ID}</key>
               <string>${PP_UUID}</string>
+              <key>${WIDGET_BUNDLE_ID}</key>
+              <string>${WIDGET_PP_UUID}</string>
             </dict>
           </dict>
           </plist>
@@ -120,12 +131,14 @@ jobs:
           path: build/export/*.ipa
           if-no-files-found: error
 
-      - name: Clean Up Keychain & Provisioning Profile
+      - name: Clean Up Keychain & Provisioning Profiles
         if: always()
         run: |
           security delete-keychain "$RUNNER_TEMP/app-signing.keychain-db" || true
           rm -f "$RUNNER_TEMP/build_certificate.p12" \
-                "$RUNNER_TEMP/build_pp.mobileprovision" \
-                "$RUNNER_TEMP/profile.plist" \
+                "$RUNNER_TEMP/app_pp.mobileprovision" \
+                "$RUNNER_TEMP/widget_pp.mobileprovision" \
+                "$RUNNER_TEMP/app_profile.plist" \
+                "$RUNNER_TEMP/widget_profile.plist" \
                 "$RUNNER_TEMP/ExportOptions.plist"
           rm -f ~/Library/MobileDevice/Provisioning\ Profiles/*.mobileprovision || true

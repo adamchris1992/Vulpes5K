@@ -45,6 +45,7 @@ final class WorkoutViewModel {
 
     let audioManager: AudioCueManager
     let locationManager: LocationPedometerManager
+    let liveActivityManager = LiveActivityManager()
 
     var onWorkoutCompleted: (() -> Void)?
 
@@ -154,6 +155,14 @@ final class WorkoutViewModel {
         audioManager.startBackgroundKeepAlive()
         locationManager.startTracking(environment: environment, strideCalibrationFactor: strideCalibrationFactor)
         audioManager.announceInterval(currentInterval)
+        liveActivityManager.start(
+            week: session.week,
+            sessionNumber: session.sessionNumber,
+            interval: currentInterval,
+            index: currentIntervalIndex,
+            total: intervals.count,
+            now: now
+        )
         if currentInterval.type == .jog {
             jogAnchorDistance = liveDistanceMeters
         }
@@ -174,6 +183,14 @@ final class WorkoutViewModel {
         workoutAnchorDate = nil
         state = .paused
         audioManager.stopBackgroundKeepAlive()
+        liveActivityManager.update(
+            interval: currentInterval,
+            index: currentIntervalIndex,
+            total: intervals.count,
+            remainingSeconds: currentIntervalRemaining,
+            isPaused: true,
+            now: now
+        )
         stopTicker()
     }
 
@@ -185,6 +202,14 @@ final class WorkoutViewModel {
         workoutAnchorDate = now
         state = .running
         audioManager.startBackgroundKeepAlive()
+        liveActivityManager.update(
+            interval: currentInterval,
+            index: currentIntervalIndex,
+            total: intervals.count,
+            remainingSeconds: currentIntervalRemaining,
+            isPaused: false,
+            now: now
+        )
         startTicker()
     }
 
@@ -216,6 +241,14 @@ final class WorkoutViewModel {
                 durationSeconds: currentInterval.durationSeconds + 30
             )
             intervals[currentIntervalIndex] = updated
+            liveActivityManager.update(
+                interval: currentInterval,
+                index: currentIntervalIndex,
+                total: intervals.count,
+                remainingSeconds: currentIntervalRemaining,
+                isPaused: state == .paused,
+                now: now
+            )
         } else {
             let remaining = Int(ceil(currentIntervalRemaining))
             let elapsed = currentIntervalElapsed
@@ -233,6 +266,14 @@ final class WorkoutViewModel {
             intervalAnchorDate = (state == .running) ? now : nil
             talkTestFiredForCurrentInterval = false
             audioManager.announceInterval(currentInterval)
+            liveActivityManager.update(
+                interval: currentInterval,
+                index: currentIntervalIndex,
+                total: intervals.count,
+                remainingSeconds: currentIntervalRemaining,
+                isPaused: state == .paused,
+                now: now
+            )
         }
     }
 
@@ -284,6 +325,14 @@ final class WorkoutViewModel {
 
         if advanced && state == .running {
             audioManager.announceInterval(currentInterval)
+            liveActivityManager.update(
+                interval: currentInterval,
+                index: currentIntervalIndex,
+                total: intervals.count,
+                remainingSeconds: currentIntervalRemaining,
+                isPaused: false,
+                now: now
+            )
         }
 
         // Halfway Talk Test reminder for intervals >= 2 minutes
@@ -327,6 +376,14 @@ final class WorkoutViewModel {
         }
         if announce {
             audioManager.announceInterval(currentInterval)
+            liveActivityManager.update(
+                interval: currentInterval,
+                index: currentIntervalIndex,
+                total: intervals.count,
+                remainingSeconds: currentIntervalRemaining,
+                isPaused: state == .paused,
+                now: now
+            )
         }
     }
 
@@ -397,6 +454,7 @@ final class WorkoutViewModel {
         stopTicker()
         locationManager.stopTracking()
         audioManager.deactivateAudioSession()
+        liveActivityManager.end()
         onWorkoutCompleted?()
     }
 
