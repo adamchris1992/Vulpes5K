@@ -46,6 +46,7 @@ final class WorkoutViewModel {
     let audioManager: AudioCueManager
     let locationManager: LocationPedometerManager
     let liveActivityManager = LiveActivityManager()
+    let notificationManager = NotificationManager()
 
     var onWorkoutCompleted: (() -> Void)?
 
@@ -154,6 +155,7 @@ final class WorkoutViewModel {
 
         audioManager.startBackgroundKeepAlive()
         locationManager.startTracking(environment: environment, strideCalibrationFactor: strideCalibrationFactor)
+        notificationManager.requestPermissionIfNeeded()
         audioManager.announceInterval(currentInterval)
         liveActivityManager.start(
             week: session.week,
@@ -325,6 +327,7 @@ final class WorkoutViewModel {
 
         if advanced && state == .running {
             audioManager.announceInterval(currentInterval)
+            notificationManager.notifyIntervalTransition(currentInterval, index: currentIntervalIndex, total: intervals.count)
             liveActivityManager.update(
                 interval: currentInterval,
                 index: currentIntervalIndex,
@@ -376,6 +379,7 @@ final class WorkoutViewModel {
         }
         if announce {
             audioManager.announceInterval(currentInterval)
+            notificationManager.notifyIntervalTransition(currentInterval, index: currentIntervalIndex, total: intervals.count)
             liveActivityManager.update(
                 interval: currentInterval,
                 index: currentIntervalIndex,
@@ -455,6 +459,7 @@ final class WorkoutViewModel {
         locationManager.stopTracking()
         audioManager.deactivateAudioSession()
         liveActivityManager.end()
+        notificationManager.clearIntervalNotifications()
         onWorkoutCompleted?()
     }
 
