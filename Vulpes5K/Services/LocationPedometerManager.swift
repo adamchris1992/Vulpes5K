@@ -20,6 +20,10 @@ struct TrackedPoint: Sendable {
     }
 }
 
+private final class PedometerBox: @unchecked Sendable {
+    let pedometer = CMPedometer()
+}
+
 @MainActor
 @Observable
 final class LocationPedometerManager: NSObject {
@@ -30,7 +34,7 @@ final class LocationPedometerManager: NSObject {
     var authorizationStatus: CLAuthorizationStatus = .notDetermined
 
     private let locationManager = CLLocationManager()
-    nonisolated(unsafe) private let pedometer = CMPedometer()
+    private let pedometerBox = PedometerBox()
     private var lastLocation: CLLocation?
     private var activeEnvironment: WorkoutEnvironment = .outdoor
     private var strideCalibrationFactor: Double = 1.0
@@ -89,7 +93,7 @@ final class LocationPedometerManager: NSObject {
     }
 
     nonisolated private func beginPedometerUpdates(from startDate: Date) {
-        pedometer.startUpdates(from: startDate) { [weak self] data, _ in
+        pedometerBox.pedometer.startUpdates(from: startDate) { [weak self] data, _ in
             guard let data else { return }
             let distance = data.distance?.doubleValue ?? 0
             let cadence = data.currentCadence.map { $0.doubleValue * 60.0 }
@@ -112,7 +116,7 @@ final class LocationPedometerManager: NSObject {
         locationManager.stopUpdatingLocation()
         locationManager.allowsBackgroundLocationUpdates = false
         locationManager.showsBackgroundLocationIndicator = false
-        pedometer.stopUpdates()
+        pedometerBox.pedometer.stopUpdates()
     }
 
     func updatedCalibrationMultiplier(consoleDistanceMeters: Double, currentFactor: Double) -> Double? {
