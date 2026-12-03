@@ -16,11 +16,11 @@ struct WorkoutActivityAttributes: ActivityAttributes {
         var accentColor: Color {
             switch intervalKind {
             case "jog":
-                return Color(red: 16 / 255, green: 185 / 255, blue: 129 / 255)   // Luminous Mint #10B981
+                return Color(red: 239 / 255, green: 68 / 255, blue: 68 / 255)    // Crimson Red #EF4444
             case "walk":
-                return Color(red: 245 / 255, green: 158 / 255, blue: 11 / 255)   // Warm Amber #F59E0B
-            default:
                 return Color(red: 56 / 255, green: 189 / 255, blue: 248 / 255)   // Electric Ice Blue #38BDF8
+            default:
+                return Color(red: 16 / 255, green: 185 / 255, blue: 129 / 255)   // Luminous Mint Green #10B981
             }
         }
 

@@ -197,9 +197,9 @@ enum IntervalType: String, Codable, Sendable {
 
     var color: Color {
         switch self {
-        case .warmUp, .coolDown: return SZTheme.iceBlue
-        case .jog: return SZTheme.mint
-        case .walk: return SZTheme.amber
+        case .warmUp, .coolDown: return SZTheme.mint
+        case .jog: return SZTheme.danger
+        case .walk: return SZTheme.iceBlue
         }
     }
 

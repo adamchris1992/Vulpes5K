@@ -145,9 +145,9 @@ struct TrainView: View {
 
             // Legend & Zone 2 Cap
             HStack(spacing: 14) {
-                legendDot(color: SZTheme.iceBlue, label: "Warm/Cool")
-                legendDot(color: SZTheme.mint, label: "Jog")
-                legendDot(color: SZTheme.amber, label: "Walk")
+                legendDot(color: IntervalType.warmUp.color, label: "Warm/Cool")
+                legendDot(color: IntervalType.jog.color, label: "Jog")
+                legendDot(color: IntervalType.walk.color, label: "Walk")
                 Spacer()
                 if let ceiling = TrainingCurriculum.zone2CeilingBPM(age: settings.userAge) {
                     Text("≤ \(ceiling) BPM")
