@@ -8,6 +8,7 @@ struct OnboardingView: View {
 
     @State private var step: Int = 0
     @State private var ageText: String = ""
+    @FocusState private var isAgeFocused: Bool
 
     var body: some View {
         ZStack {
@@ -35,6 +36,7 @@ struct OnboardingView: View {
                     }
                     .padding(.top, 8)
                 }
+                .scrollDismissesKeyboard(.interactively)
 
                 HStack(spacing: 12) {
                     if step > 0 {
@@ -189,6 +191,7 @@ struct OnboardingView: View {
                     Spacer()
                     TextField("e.g. 32", text: $ageText)
                         .keyboardType(.numberPad)
+                        .focused($isAgeFocused)
                         .multilineTextAlignment(.trailing)
                         .font(SZTheme.metricValue(20))
                         .foregroundStyle(SZTheme.textPrimary)
@@ -228,6 +231,16 @@ struct OnboardingView: View {
                 }
             }
             .szCard()
+            .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") {
+                        isAgeFocused = false
+                    }
+                    .fontWeight(.semibold)
+                    .foregroundStyle(SZTheme.mint)
+                }
+            }
         }
     }
 

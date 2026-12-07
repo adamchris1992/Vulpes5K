@@ -40,6 +40,7 @@ struct PlanAndSettingsView: View {
                     .padding(.horizontal, SZTheme.outerPadding)
                     .padding(.vertical, 16)
                 }
+                .scrollDismissesKeyboard(.interactively)
             }
             .navigationBarHidden(true)
             .alert("Reset Program Progress?", isPresented: $showResetProgramAlert) {

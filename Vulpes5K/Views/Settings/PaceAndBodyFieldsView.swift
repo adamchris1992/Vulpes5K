@@ -1,7 +1,12 @@
 import SwiftUI
 
 struct PaceAndBodyFieldsView: View {
+    private enum Field: Hashable {
+        case walkSpeed, jogSpeed, weight, heightCm, heightFeet, heightInches
+    }
+
     @Bindable var settings: UserSettings
+    @FocusState private var focusedField: Field?
 
     @State private var walkSpeedText: String = ""
     @State private var jogSpeedText: String = ""
@@ -19,6 +24,7 @@ struct PaceAndBodyFieldsView: View {
                 Spacer()
                 TextField(settings.profileUnit == .mi ? "e.g. 2.5" : "e.g. 4.0", text: $walkSpeedText)
                     .keyboardType(.decimalPad)
+                    .focused($focusedField, equals: .walkSpeed)
                     .multilineTextAlignment(.trailing)
                     .font(SZTheme.metricValue(18))
                     .foregroundStyle(SZTheme.textPrimary)
@@ -45,6 +51,7 @@ struct PaceAndBodyFieldsView: View {
                 Spacer()
                 TextField(settings.profileUnit == .mi ? "e.g. 5.0" : "e.g. 8.0", text: $jogSpeedText)
                     .keyboardType(.decimalPad)
+                    .focused($focusedField, equals: .jogSpeed)
                     .multilineTextAlignment(.trailing)
                     .font(SZTheme.metricValue(18))
                     .foregroundStyle(SZTheme.textPrimary)
@@ -71,6 +78,7 @@ struct PaceAndBodyFieldsView: View {
                 Spacer()
                 TextField(settings.profileUnit == .mi ? "e.g. 165" : "e.g. 75", text: $weightText)
                     .keyboardType(.decimalPad)
+                    .focused($focusedField, equals: .weight)
                     .multilineTextAlignment(.trailing)
                     .font(SZTheme.metricValue(18))
                     .foregroundStyle(SZTheme.textPrimary)
@@ -98,6 +106,7 @@ struct PaceAndBodyFieldsView: View {
                     Spacer()
                     TextField("5", text: $heightFeetText)
                         .keyboardType(.numberPad)
+                        .focused($focusedField, equals: .heightFeet)
                         .multilineTextAlignment(.trailing)
                         .font(SZTheme.metricValue(18))
                         .foregroundStyle(SZTheme.textPrimary)
@@ -110,6 +119,7 @@ struct PaceAndBodyFieldsView: View {
                         .foregroundStyle(SZTheme.textSecondary)
                     TextField("10", text: $heightInchesText)
                         .keyboardType(.numberPad)
+                        .focused($focusedField, equals: .heightInches)
                         .multilineTextAlignment(.trailing)
                         .font(SZTheme.metricValue(18))
                         .foregroundStyle(SZTheme.textPrimary)
@@ -130,6 +140,7 @@ struct PaceAndBodyFieldsView: View {
                     Spacer()
                     TextField("e.g. 175", text: $heightCmText)
                         .keyboardType(.numberPad)
+                        .focused($focusedField, equals: .heightCm)
                         .multilineTextAlignment(.trailing)
                         .font(SZTheme.metricValue(18))
                         .foregroundStyle(SZTheme.textPrimary)
@@ -153,6 +164,16 @@ struct PaceAndBodyFieldsView: View {
         }
         .onChange(of: settings.profileUnitRaw) { _, _ in
             syncFieldsFromSettings()
+        }
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") {
+                    focusedField = nil
+                }
+                .fontWeight(.semibold)
+                .foregroundStyle(SZTheme.mint)
+            }
         }
     }
 
