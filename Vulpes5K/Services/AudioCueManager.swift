@@ -77,28 +77,7 @@ final class AudioCueManager: NSObject {
         triggerHaptic(for: interval.type)
 
         guard voiceCuesEnabled, !isRunningTests else { return }
-        let durationPhrase = Self.formattedDurationPhrase(seconds: interval.durationSeconds)
-        let message = "\(interval.type.cueAnnouncement) for \(durationPhrase)."
-        speak(message)
-    }
-
-    func announceTalkTest() {
-        guard voiceCuesEnabled, !isRunningTests else { return }
-        speak("Pace check: make sure you could speak a full sentence.")
-    }
-
-    func announceStrengthExercise(_ exercise: StrengthExercise, round: Int, totalRounds: Int) {
-        playChime(for: .jog)
-        triggerHaptic(for: .jog)
-        guard voiceCuesEnabled, !isRunningTests else { return }
-        speak("Round \(round) of \(totalRounds). \(exercise.name) for \(exercise.durationSeconds) seconds.")
-    }
-
-    func announceSwitchSides() {
-        playChime(for: .walk)
-        triggerHaptic(for: .walk)
-        guard voiceCuesEnabled, !isRunningTests else { return }
-        speak("Halfway. Switch legs.")
+        speak(interval.type.cueAnnouncement, delay: 0.2)
     }
 
     func announceCompletion(_ message: String) {
@@ -122,7 +101,7 @@ final class AudioCueManager: NSObject {
         speak("Set incline to \(formatted) percent.")
     }
 
-    func speak(_ text: String) {
+    func speak(_ text: String, delay: TimeInterval = 0) {
         guard !isRunningTests else { return }
         if synthesizer.isSpeaking {
             synthesizer.stopSpeaking(at: .immediate)
@@ -131,6 +110,7 @@ final class AudioCueManager: NSObject {
         utterance.voice = AVSpeechSynthesisVoice(language: "en-US")
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate
         utterance.volume = 0.95
+        utterance.preUtteranceDelay = delay
         synthesizer.speak(utterance)
     }
 

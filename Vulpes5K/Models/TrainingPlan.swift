@@ -207,10 +207,10 @@ enum IntervalType: String, Codable, Sendable {
 
     var cueAnnouncement: String {
         switch self {
-        case .warmUp: return "Warm up brisk walk"
-        case .jog: return "Easy jog"
+        case .warmUp: return "Warm-up"
+        case .jog: return "Jog"
         case .walk: return "Walk"
-        case .coolDown: return "Cool down brisk walk"
+        case .coolDown: return "Cool-down"
         }
     }
 }
@@ -547,50 +547,6 @@ enum TrainingCurriculum {
             sessions: [s1, s2, s3]
         )
     }
-}
-
-struct StrengthExercise: Identifiable, Sendable {
-    let id: Int
-    let name: String
-    let durationSeconds: Int
-    let symbolName: String
-    let instruction: String
-    let switchHalfway: Bool
-
-    static let routine: [StrengthExercise] = [
-        StrengthExercise(
-            id: 1,
-            name: "Single-Leg Calf Raises",
-            durationSeconds: 45,
-            symbolName: "figure.step.training",
-            instruction: "Rise onto the ball of one foot with control. Switch legs at the halfway cue.",
-            switchHalfway: true
-        ),
-        StrengthExercise(
-            id: 2,
-            name: "Glute Bridges",
-            durationSeconds: 45,
-            symbolName: "figure.core.training",
-            instruction: "Lie on your back, knees bent. Drive through heels to lift hips level.",
-            switchHalfway: false
-        ),
-        StrengthExercise(
-            id: 3,
-            name: "Wall Sit",
-            durationSeconds: 45,
-            symbolName: "figure.strengthtraining.functional",
-            instruction: "Slide down a wall until thighs are parallel to the floor. Keep knees over ankles.",
-            switchHalfway: false
-        ),
-        StrengthExercise(
-            id: 4,
-            name: "Tibialis Wall Raises",
-            durationSeconds: 45,
-            symbolName: "figure.walk",
-            instruction: "Lean your back against a wall, heels 12 inches out, and pull toes toward shins.",
-            switchHalfway: false
-        )
-    ]
 }
 
 enum CalorieCalculator: Sendable {

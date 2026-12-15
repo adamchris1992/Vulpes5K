@@ -144,39 +144,22 @@ struct TrainView: View {
             // Proportional horizontal interval timeline bar
             IntervalTimelineBar(intervals: currentTemplate.intervals)
 
-            // Legend & Zone 2 Cap
+            // Legend
             HStack(spacing: 14) {
                 legendDot(color: IntervalType.warmUp.color, label: "Warm/Cool")
                 legendDot(color: IntervalType.jog.color, label: "Jog")
                 legendDot(color: IntervalType.walk.color, label: "Walk")
                 Spacer()
-                if let ceiling = TrainingCurriculum.zone2CeilingBPM(age: settings.userAge) {
-                    Text("≤ \(ceiling) BPM")
-                        .font(SZTheme.caption())
-                        .foregroundStyle(SZTheme.mint)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(SZTheme.mint.opacity(0.15))
-                        .clipShape(Capsule())
-                }
-            }
-
-            Divider()
-                .overlay(SZTheme.border)
-
-            HStack(spacing: 8) {
-                Image(systemName: "figure.strengthtraining.functional")
-                    .foregroundStyle(SZTheme.violet)
-                Text("Includes 5-min post-run lower-leg strength routine")
-                    .font(SZTheme.body())
-                    .foregroundStyle(SZTheme.textSecondary)
             }
 
             if currentTemplate.isInclinePhase {
+                Divider()
+                    .overlay(SZTheme.border)
+
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: "arrow.up.right")
                         .foregroundStyle(SZTheme.amber)
-                    Text("If HR exceeds Zone 2 ceiling on an incline, reduce jog speed by 0.2–0.5 mph rather than lowering the incline.")
+                    Text("If effort feels too high on an incline, reduce jog speed by 0.2–0.5 mph rather than lowering the incline.")
                         .font(SZTheme.caption())
                         .foregroundStyle(SZTheme.textSecondary)
                 }

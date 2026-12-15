@@ -41,8 +41,7 @@ final class WorkoutViewModel {
     private var lastDeltaDate: Date?
     private var lastGallowayPaceType: IntervalType = .jog
     private var hasCommittedFinalInterval = false
-    private var talkTestFiredForCurrentInterval = false
-    private var tickerTask: Task<Void, Never>?
+    private var tickerTimer: Timer?
 
     var inclineBannerText: String?
     var currentTime: Date = Date()
@@ -296,54 +295,6 @@ final class WorkoutViewModel {
         advanceToNextInterval(at: Date())
     }
 
-    func insertThirtySecondWalk() {
-        guard state == .running || state == .paused else { return }
-        let now = Date()
-        currentTime = now
-
-        if currentInterval.type == .walk {
-            let updated = WorkoutInterval(
-                id: currentInterval.id,
-                type: .walk,
-                durationSeconds: currentInterval.durationSeconds + 30
-            )
-            intervals[currentIntervalIndex] = updated
-            liveActivityManager.update(
-                interval: currentInterval,
-                index: currentIntervalIndex,
-                total: intervals.count,
-                remainingSeconds: currentIntervalRemaining,
-                isPaused: state == .paused,
-                now: now
-            )
-        } else {
-            let remaining = Int(ceil(currentIntervalRemaining))
-            let elapsed = currentIntervalElapsed
-            commitIntervalMetrics(elapsed: elapsed)
-            recordJogSegmentIfNeeded(elapsed: Int(elapsed))
-
-            var newEntries: [WorkoutInterval] = [
-                WorkoutInterval(type: .walk, durationSeconds: 30)
-            ]
-            if remaining > 5 {
-                newEntries.append(WorkoutInterval(type: currentInterval.type, durationSeconds: remaining))
-            }
-            intervals.replaceSubrange(currentIntervalIndex...currentIntervalIndex, with: newEntries)
-            accumulatedIntervalElapsed = 0
-            intervalAnchorDate = (state == .running) ? now : nil
-            talkTestFiredForCurrentInterval = false
-            audioManager.announceInterval(currentInterval)
-            liveActivityManager.update(
-                interval: currentInterval,
-                index: currentIntervalIndex,
-                total: intervals.count,
-                remainingSeconds: currentIntervalRemaining,
-                isPaused: state == .paused,
-                now: now
-            )
-        }
-    }
-
     func endWorkoutEarly() {
         guard state != .completed else { return }
         if session.hasDistanceSegments {
@@ -411,15 +362,6 @@ final class WorkoutViewModel {
                 now: now
             )
         }
-
-        // Halfway Talk Test reminder for intervals >= 2 minutes
-        if state == .running,
-           currentInterval.durationSeconds >= 120,
-           !talkTestFiredForCurrentInterval,
-           currentIntervalElapsed >= Double(currentInterval.durationSeconds) / 2.0 {
-            talkTestFiredForCurrentInterval = true
-            audioManager.announceTalkTest()
-        }
     }
 
     private func advanceToNextInterval(at now: Date, announce: Bool = true) {
@@ -446,7 +388,6 @@ final class WorkoutViewModel {
         currentIntervalIndex = nextIndex
         accumulatedIntervalElapsed = 0
         intervalAnchorDate = (state == .running) ? now : nil
-        talkTestFiredForCurrentInterval = false
 
         if currentInterval.type == .jog {
             jogAnchorDistance = liveDistanceMeters
@@ -638,17 +579,17 @@ final class WorkoutViewModel {
 
     private func startTicker() {
         stopTicker()
-        tickerTask = Task { [weak self] in
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(50))
-                guard let self else { break }
-                self.tick(now: Date())
+        let timer = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.tick(now: Date())
             }
         }
+        RunLoop.main.add(timer, forMode: .common)
+        tickerTimer = timer
     }
 
     private func stopTicker() {
-        tickerTask?.cancel()
-        tickerTask = nil
+        tickerTimer?.invalidate()
+        tickerTimer = nil
     }
 }

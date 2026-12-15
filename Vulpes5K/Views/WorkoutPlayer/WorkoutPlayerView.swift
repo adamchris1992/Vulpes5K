@@ -5,7 +5,6 @@ struct WorkoutPlayerView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Bindable var viewModel: WorkoutViewModel
     let distanceUnit: DistanceUnit
-    let zone2CeilingBPM: Int?
 
     @State private var endHoldProgress: CGFloat = 0
     @State private var isHoldingEnd: Bool = false
@@ -42,13 +41,6 @@ struct WorkoutPlayerView: View {
                 Spacer(minLength: 4)
 
                 circularRing
-
-                if viewModel.currentInterval.inclinePercent > 0 {
-                    Text("If HR exceeds Zone 2 ceiling on an incline, reduce jog speed by 0.2–0.5 mph rather than lowering the incline.")
-                        .font(SZTheme.caption())
-                        .foregroundStyle(SZTheme.textSecondary)
-                        .multilineTextAlignment(.center)
-                }
 
                 secondaryMetricsRow
 
@@ -90,19 +82,6 @@ struct WorkoutPlayerView: View {
                 }
             }
             Spacer()
-            if let ceiling = zone2CeilingBPM {
-                HStack(spacing: 5) {
-                    Image(systemName: "heart.fill")
-                        .font(.caption)
-                    Text("Zone 2 ≤ \(ceiling) BPM")
-                        .font(SZTheme.caption())
-                }
-                .foregroundStyle(SZTheme.mint)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(SZTheme.mint.opacity(0.15))
-                .clipShape(Capsule())
-            }
         }
     }
 
@@ -187,21 +166,12 @@ struct WorkoutPlayerView: View {
 
     private var controlsSection: some View {
         VStack(spacing: 12) {
-            HStack(spacing: 12) {
-                Button {
-                    viewModel.insertThirtySecondWalk()
-                } label: {
-                    Label("+30s Walk", systemImage: "figure.walk")
-                }
-                .buttonStyle(SZSecondaryButtonStyle(tint: SZTheme.amber))
-
-                Button {
-                    viewModel.skipInterval()
-                } label: {
-                    Label("Skip", systemImage: "forward.fill")
-                }
-                .buttonStyle(SZSecondaryButtonStyle(tint: SZTheme.textPrimary))
+            Button {
+                viewModel.skipInterval()
+            } label: {
+                Label("Skip", systemImage: "forward.fill")
             }
+            .buttonStyle(SZSecondaryButtonStyle(tint: SZTheme.textPrimary))
 
             Button {
                 viewModel.togglePauseResume()
@@ -292,5 +262,5 @@ struct WorkoutPlayerView: View {
         audioManager: audio,
         locationManager: loc
     )
-    return WorkoutPlayerView(viewModel: vm, distanceUnit: .km, zone2CeilingBPM: 141)
+    return WorkoutPlayerView(viewModel: vm, distanceUnit: .km)
 }

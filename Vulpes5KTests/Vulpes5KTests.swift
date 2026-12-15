@@ -51,7 +51,12 @@ final class Vulpes5KTests: XCTestCase {
         XCTAssertEqual(settings.currentSession, 1)
     }
 
-    func testWorkoutViewModelDateDeltaAndPlus30Walk() {
+    func testWorkoutViewModelDateDeltaAndCueAnnouncements() {
+        XCTAssertEqual(IntervalType.warmUp.cueAnnouncement, "Warm-up")
+        XCTAssertEqual(IntervalType.walk.cueAnnouncement, "Walk")
+        XCTAssertEqual(IntervalType.jog.cueAnnouncement, "Jog")
+        XCTAssertEqual(IntervalType.coolDown.cueAnnouncement, "Cool-down")
+
         let session = TrainingCurriculum.session(week: 1, sessionNumber: 1, finishStyle: .continuous)
         let audio = AudioCueManager()
         let location = LocationPedometerManager()
@@ -72,13 +77,6 @@ final class Vulpes5KTests: XCTestCase {
         vm.tick(now: afterWarmUp)
         XCTAssertEqual(vm.currentIntervalIndex, 1)
         XCTAssertEqual(vm.currentInterval.type, .jog)
-
-        // Insert +30s walk while jogging
-        let countBefore = vm.intervals.count
-        vm.insertThirtySecondWalk()
-        XCTAssertEqual(vm.currentInterval.type, .walk)
-        XCTAssertEqual(vm.currentInterval.durationSeconds, 30)
-        XCTAssertGreaterThanOrEqual(vm.intervals.count, countBefore)
     }
 
     func testCalibrationMultiplierClamping() {

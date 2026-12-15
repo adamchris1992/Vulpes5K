@@ -1,5 +1,6 @@
 import ActivityKit
 import Foundation
+import UIKit
 
 @MainActor
 final class LiveActivityManager {
@@ -61,8 +62,15 @@ final class LiveActivityManager {
             intervalIndex: index,
             totalIntervals: total
         )
-        Task {
-            await activity.update(.init(state: state, staleDate: nil))
+        let staleDate: Date? = isPaused ? nil : state.intervalEndDate.addingTimeInterval(2)
+        let bgTask = UIApplication.shared.beginBackgroundTask(withName: "UpdateLiveActivity")
+        Task { @MainActor in
+            defer {
+                if bgTask != .invalid {
+                    UIApplication.shared.endBackgroundTask(bgTask)
+                }
+            }
+            await activity.update(.init(state: state, staleDate: staleDate))
         }
     }
 

@@ -3,14 +3,10 @@ import SwiftUI
 
 enum ActiveSessionFlow: Identifiable {
     case workout(WorkoutViewModel)
-    case strength(WorkoutViewModel, StrengthViewModel)
-    case checkIn(WorkoutViewModel, Bool)
 
     var id: String {
         switch self {
         case .workout: return "workout"
-        case .strength: return "strength"
-        case .checkIn: return "checkIn"
         }
     }
 }
@@ -88,22 +84,8 @@ struct ContentView: View {
             case .workout(let workoutVM):
                 WorkoutPlayerView(
                     viewModel: workoutVM,
-                    distanceUnit: settings.distanceUnit,
-                    zone2CeilingBPM: TrainingCurriculum.zone2CeilingBPM(age: settings.userAge)
+                    distanceUnit: settings.distanceUnit
                 )
-            case .strength(let workoutVM, let strengthVM):
-                StrengthTimerView(viewModel: strengthVM) {
-                    activeFlow = .checkIn(workoutVM, false)
-                }
-            case .checkIn(let workoutVM, let strengthDone):
-                CheckInView(
-                    settings: settings,
-                    workoutVM: workoutVM,
-                    strengthCompleted: strengthDone,
-                    healthKitManager: healthKitManager
-                ) {
-                    activeFlow = nil
-                }
             }
         }
     }
@@ -125,15 +107,54 @@ struct ContentView: View {
             locationManager: locationManager
         )
         workoutVM.onWorkoutCompleted = {
-            let strengthVM = StrengthViewModel(audioManager: audioManager)
-            strengthVM.onCompleted = {
-                activeFlow = .checkIn(workoutVM, true)
-            }
-            activeFlow = .strength(workoutVM, strengthVM)
+            saveCompletedWorkout(workoutVM, settings: settings)
+            activeFlow = nil
         }
 
         workoutVM.start(strideCalibrationFactor: settings.strideCalibrationFactor)
         activeFlow = .workout(workoutVM)
+    }
+
+    private func saveCompletedWorkout(_ workoutVM: WorkoutViewModel, settings: UserSettings) {
+        let finalDistanceMeters = workoutVM.liveDistanceMeters
+        let calories = workoutVM.liveCaloriesBurned
+
+        let sessionRecord = WorkoutSession(
+            date: workoutVM.startDate,
+            week: workoutVM.session.week,
+            sessionNumber: workoutVM.session.sessionNumber,
+            environment: workoutVM.environment,
+            durationSeconds: Int(workoutVM.totalElapsedSeconds),
+            distanceMeters: finalDistanceMeters,
+            jogDurationSeconds: workoutVM.jogDurationSeconds,
+            jogDistanceMeters: workoutVM.jogDistanceMeters,
+            caloriesBurned: calories,
+            rpe: 5,
+            jointCheck: .none,
+            strengthCompleted: false
+        )
+        modelContext.insert(sessionRecord)
+
+        settings.extraRestRecommended = false
+        settings.advanceSession(repeatCurrentWeek: false)
+
+        let endDate = workoutVM.endDate ?? Date()
+        let routePoints = workoutVM.locationManager.routePoints
+        let env = workoutVM.environment
+        let healthEnabled = settings.healthKitEnabled
+
+        if healthEnabled {
+            Task {
+                await healthKitManager.saveWorkout(
+                    startDate: workoutVM.startDate,
+                    endDate: endDate,
+                    distanceMeters: finalDistanceMeters,
+                    caloriesBurned: calories,
+                    environment: env,
+                    routePoints: routePoints
+                )
+            }
+        }
     }
 }
 

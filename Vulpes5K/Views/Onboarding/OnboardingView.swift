@@ -179,7 +179,7 @@ struct OnboardingView: View {
             Text("Keep your easy pace truly easy")
                 .font(SZTheme.title(26))
                 .foregroundStyle(SZTheme.textPrimary)
-            Text("Optional: enter your age (or read from Apple Health) to estimate your Zone 2 ceiling (~70–75% Max HR). We'll also play calm Talk Test reminders during longer jogs.")
+            Text("Optional: enter your age (or read from Apple Health) for personalized calorie estimates.")
                 .font(SZTheme.body())
                 .foregroundStyle(SZTheme.textSecondary)
 

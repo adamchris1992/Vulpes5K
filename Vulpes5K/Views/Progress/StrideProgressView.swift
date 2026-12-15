@@ -22,12 +22,6 @@ struct StrideProgressView: View {
             .reduce(0) { $0 + $1.distanceMeters }
     }
 
-    private var strengthCompliancePercent: Int {
-        guard !sessions.isEmpty else { return 0 }
-        let completed = sessions.filter(\.strengthCompleted).count
-        return Int((Double(completed) / Double(sessions.count) * 100.0).rounded())
-    }
-
     private var projected5KTimeFormatted: String? {
         let jogSessions = sessions.prefix(6).filter { $0.jogDistanceMeters >= 200 && $0.jogDurationSeconds >= 60 }
         let totalJogDist = jogSessions.reduce(0.0) { $0 + $1.jogDistanceMeters }
@@ -181,11 +175,6 @@ struct StrideProgressView: View {
                 accent: SZTheme.mint
             )
             statTile(
-                title: "STRENGTH",
-                value: "\(strengthCompliancePercent)%",
-                accent: SZTheme.violet
-            )
-            statTile(
                 title: "CURRENT WEEK",
                 value: "Week \(settings.currentWeek)",
                 accent: SZTheme.amber
@@ -259,14 +248,6 @@ struct StrideProgressView: View {
                         Text("\(Int(item.caloriesBurned.rounded())) kcal")
                             .font(SZTheme.caption())
                             .foregroundStyle(SZTheme.iceBlue)
-                    }
-                    Text("RPE \(item.rpe)")
-                        .font(SZTheme.caption())
-                        .foregroundStyle(item.rpe >= 8 ? SZTheme.amber : SZTheme.mint)
-                    if item.strengthCompleted {
-                        Image(systemName: "checkmark.shield.fill")
-                            .font(.caption)
-                            .foregroundStyle(SZTheme.violet)
                     }
                 }
             }
