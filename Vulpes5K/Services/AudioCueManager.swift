@@ -10,22 +10,35 @@ final class AudioCueManager: NSObject {
     var onInterruptionBegan: (@MainActor () -> Void)?
 
     private let synthesizer = AVSpeechSynthesizer()
-    private var chimePlayer: AVAudioPlayer?
+    private let audioEngine = AVAudioEngine()
+    private let playerNode = AVAudioPlayerNode()
+    private let chimeFormat = AVAudioFormat(standardFormatWithSampleRate: 44100.0, channels: 1)!
+    private let jogChimeBuffer: AVAudioPCMBuffer?
+    private let walkChimeBuffer: AVAudioPCMBuffer?
     private var keepAlivePlayer: AVAudioPlayer?
     private var shouldKeepAlive = false
     private var interruptionObserver: NSObjectProtocol?
+    private var routeChangeObserver: NSObjectProtocol?
+    private var engineConfigObserver: NSObjectProtocol?
     private let isRunningTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
 
     override init() {
+        // Pre-generate both marimba/kalimba PCM buffers once on initialization
+        // Jog: C4 (261.63 Hz) -> C5 (523.25 Hz)
+        // Walk: C5 (523.25 Hz) -> C4 (261.63 Hz)
+        self.jogChimeBuffer = Self.makeChimeBuffer(frequencies: [261.63, 523.25], format: chimeFormat)
+        self.walkChimeBuffer = Self.makeChimeBuffer(frequencies: [523.25, 261.63], format: chimeFormat)
         super.init()
+        setupAudioEngine()
         setupInterruptionObserver()
+        setupRouteChangeObserver()
     }
 
     func configureAudioSession() {
         guard !isRunningTests else { return }
         let session = AVAudioSession.sharedInstance()
         do {
-            try session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers, .mixWithOthers])
+            try session.setCategory(.playback, mode: .default, options: [.mixWithOthers, .duckOthers])
             try session.setActive(true)
         } catch {
             // Audio session configuration failed; continue silently without crashing
@@ -38,7 +51,10 @@ final class AudioCueManager: NSObject {
         if synthesizer.isSpeaking {
             synthesizer.stopSpeaking(at: .immediate)
         }
-        chimePlayer?.stop()
+        playerNode.stop()
+        if audioEngine.isRunning {
+            audioEngine.stop()
+        }
         let session = AVAudioSession.sharedInstance()
         try? session.setActive(false, options: .notifyOthersOnDeactivation)
     }
@@ -75,9 +91,6 @@ final class AudioCueManager: NSObject {
     func announceInterval(_ interval: WorkoutInterval) {
         playChime(for: interval.type)
         triggerHaptic(for: interval.type)
-
-        guard voiceCuesEnabled, !isRunningTests else { return }
-        speak(interval.type.cueAnnouncement, delay: 0.2)
     }
 
     func announceCompletion(_ message: String) {
@@ -114,20 +127,38 @@ final class AudioCueManager: NSObject {
         synthesizer.speak(utterance)
     }
 
+    private func setupAudioEngine() {
+        audioEngine.attach(playerNode)
+        audioEngine.connect(playerNode, to: audioEngine.mainMixerNode, format: chimeFormat)
+        guard !isRunningTests else { return }
+        audioEngine.prepare()
+    }
+
+    private func ensureEngineRunning() -> Bool {
+        guard !isRunningTests else { return false }
+        if !audioEngine.isRunning {
+            do {
+                try audioEngine.start()
+            } catch {
+                return false
+            }
+        }
+        return audioEngine.isRunning
+    }
+
     private func playChime(for type: IntervalType) {
         guard !isRunningTests else { return }
-        let frequency: Double = switch type {
-        case .jog: 880.0
-        case .walk: 587.33
-        case .warmUp, .coolDown: 659.25
+        let buffer: AVAudioPCMBuffer? = switch type {
+        case .jog:
+            jogChimeBuffer
+        case .walk, .warmUp, .coolDown:
+            walkChimeBuffer
         }
-        guard let wavData = Self.makeToneWAV(frequency: frequency, duration: 0.18) else { return }
-        do {
-            chimePlayer = try AVAudioPlayer(data: wavData)
-            chimePlayer?.volume = 0.65
-            chimePlayer?.play()
-        } catch {
-            // Fallback silently
+        guard let buffer, ensureEngineRunning() else { return }
+        playerNode.stop()
+        playerNode.scheduleBuffer(buffer, at: nil, options: .interrupts, completionHandler: nil)
+        if !playerNode.isPlaying {
+            playerNode.play()
         }
     }
 
@@ -158,12 +189,44 @@ final class AudioCueManager: NSObject {
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 if type == .began {
+                    self.playerNode.stop()
                     self.onInterruptionBegan?()
                 } else if type == .ended {
                     self.configureAudioSession()
+                    _ = self.ensureEngineRunning()
                     if self.shouldKeepAlive {
                         self.startBackgroundKeepAlive()
                     }
+                }
+            }
+        }
+    }
+
+    private func setupRouteChangeObserver() {
+        guard !isRunningTests else { return }
+        routeChangeObserver = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.routeChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                if self.shouldKeepAlive {
+                    self.configureAudioSession()
+                    _ = self.ensureEngineRunning()
+                    self.startBackgroundKeepAlive()
+                }
+            }
+        }
+        engineConfigObserver = NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange,
+            object: audioEngine,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                if self.shouldKeepAlive {
+                    _ = self.ensureEngineRunning()
                 }
             }
         }
@@ -180,6 +243,78 @@ final class AudioCueManager: NSObject {
         } else {
             return "\(seconds) seconds"
         }
+    }
+
+    nonisolated static func makeChimeBuffer(
+        frequencies: [Double],
+        format: AVAudioFormat,
+        noteSpacing: Double = 0.50,
+        noteDuration: Double = 1.30,
+        trailingPad: Double = 0.10,
+        targetPeak: Float = 0.7
+    ) -> AVAudioPCMBuffer? {
+        guard !frequencies.isEmpty else { return nil }
+        let sampleRate = format.sampleRate
+        let totalDuration = Double(frequencies.count - 1) * noteSpacing + noteDuration + trailingPad
+        let frameCount = AVAudioFrameCount(sampleRate * totalDuration)
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameCount),
+              let channelData = buffer.floatChannelData else {
+            return nil
+        }
+        buffer.frameLength = frameCount
+        let samples = channelData[0]
+        let count = Int(frameCount)
+        for i in 0..<count {
+            samples[i] = 0.0
+        }
+
+        // Harmonics: (frequency multiplier, amplitude, exponential decay tau in seconds)
+        let harmonics: [(mult: Double, amp: Double, tau: Double)] = [
+            (1.0, 1.00, 0.48),
+            (2.0, 0.25, 0.22),
+            (3.0, 0.10, 0.12),
+            (4.0, 0.04, 0.06),
+            (1.5, 0.06, 0.01) // Soft mallet thump
+        ]
+        let attackDuration = 0.006
+        let releaseFadeDuration = 0.020
+
+        for (noteIndex, freq) in frequencies.enumerated() {
+            let startTime = Double(noteIndex) * noteSpacing
+            let startSample = max(0, Int(startTime * sampleRate))
+            let endSample = min(count, Int((startTime + noteDuration) * sampleRate))
+
+            for i in startSample..<endSample {
+                let u = Double(i) / sampleRate - startTime
+                var env = 1.0
+                if u < attackDuration {
+                    env *= 0.5 * (1.0 - cos(.pi * u / attackDuration))
+                }
+                let remaining = noteDuration - u
+                if remaining < releaseFadeDuration {
+                    env *= max(0.0, 0.5 * (1.0 - cos(.pi * remaining / releaseFadeDuration)))
+                }
+
+                var tone = 0.0
+                for h in harmonics {
+                    tone += h.amp * exp(-u / h.tau) * sin(2.0 * .pi * (freq * h.mult) * u)
+                }
+                samples[i] += Float(tone * env)
+            }
+        }
+
+        var peak: Float = 0.0
+        for i in 0..<count {
+            let absVal = abs(samples[i])
+            if absVal > peak { peak = absVal }
+        }
+        if peak > 0.0 {
+            let scale = targetPeak / peak
+            for i in 0..<count {
+                samples[i] *= scale
+            }
+        }
+        return buffer
     }
 
     private static func makeToneWAV(frequency: Double, duration: Double, amplitude: Double = 0.45, sampleRate: Double = 44100.0) -> Data? {

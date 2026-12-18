@@ -13,7 +13,7 @@ enum SZTheme {
     // Semantic Phase / Interval Accents
     static let iceBlue = Color(hex: 0x38BDF8)     // Warm-Up / Cool-Down
     static let mint = Color(hex: 0x10B981)        // Easy Zone 2 Jog
-    static let amber = Color(hex: 0xF59E0B)       // Recovery Walk
+    static let amber = Color(hex: 0xF59E0B)       // Walk
     static let violet = Color(hex: 0x8B5CF6)      // Post-Run Strength
     static let danger = Color(hex: 0xEF4444)      // Sharp Pain / End Hold
 

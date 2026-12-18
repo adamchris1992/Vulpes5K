@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import XCTest
 @testable import Vulpes5K
@@ -52,6 +53,11 @@ final class Vulpes5KTests: XCTestCase {
     }
 
     func testWorkoutViewModelDateDeltaAndCueAnnouncements() {
+        XCTAssertEqual(IntervalType.warmUp.title, "Warm-Up")
+        XCTAssertEqual(IntervalType.walk.title, "Walk")
+        XCTAssertEqual(IntervalType.jog.title, "Jog")
+        XCTAssertEqual(IntervalType.coolDown.title, "Cool-Down")
+
         XCTAssertEqual(IntervalType.warmUp.cueAnnouncement, "Warm-up")
         XCTAssertEqual(IntervalType.walk.cueAnnouncement, "Walk")
         XCTAssertEqual(IntervalType.jog.cueAnnouncement, "Jog")
@@ -241,5 +247,24 @@ final class Vulpes5KTests: XCTestCase {
         settings.advanceSession(repeatCurrentWeek: false)
         XCTAssertEqual(settings.currentWeek, 20)
         XCTAssertEqual(settings.currentSession, 1)
+    }
+
+    func testMarimbaChimeBufferSynthesis() throws {
+        let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 44100.0, channels: 1))
+        let jogBuffer = try XCTUnwrap(AudioCueManager.makeChimeBuffer(frequencies: [261.63, 523.25], format: format))
+        let walkBuffer = try XCTUnwrap(AudioCueManager.makeChimeBuffer(frequencies: [523.25, 261.63], format: format))
+
+        // 0.50s spacing + 1.30s ring + 0.10s trailing pad = 1.90s at 44100 Hz
+        XCTAssertEqual(jogBuffer.frameLength, 83790)
+        XCTAssertEqual(walkBuffer.frameLength, 83790)
+
+        let jogSamples = try XCTUnwrap(jogBuffer.floatChannelData?[0])
+        var peak: Float = 0
+        for i in 0..<Int(jogBuffer.frameLength) {
+            peak = max(peak, abs(jogSamples[i]))
+        }
+        XCTAssertEqual(peak, 0.7, accuracy: 0.01)
+        // Last sample in trailing pad should be silent
+        XCTAssertEqual(jogSamples[Int(jogBuffer.frameLength) - 1], 0.0, accuracy: 0.0001)
     }
 }

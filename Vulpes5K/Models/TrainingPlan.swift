@@ -182,8 +182,8 @@ enum IntervalType: String, Codable, Sendable {
     var title: String {
         switch self {
         case .warmUp: return "Warm-Up"
-        case .jog: return "Easy Jog"
-        case .walk: return "Recovery Walk"
+        case .jog: return "Jog"
+        case .walk: return "Walk"
         case .coolDown: return "Cool-Down"
         }
     }
