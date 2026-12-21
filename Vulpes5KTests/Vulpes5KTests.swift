@@ -263,7 +263,7 @@ final class Vulpes5KTests: XCTestCase {
         for i in 0..<Int(jogBuffer.frameLength) {
             peak = max(peak, abs(jogSamples[i]))
         }
-        XCTAssertEqual(peak, 0.7, accuracy: 0.01)
+        XCTAssertEqual(peak, 0.56, accuracy: 0.01)
         // Last sample in trailing pad should be silent
         XCTAssertEqual(jogSamples[Int(jogBuffer.frameLength) - 1], 0.0, accuracy: 0.0001)
     }

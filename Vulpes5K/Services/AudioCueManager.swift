@@ -38,7 +38,7 @@ final class AudioCueManager: NSObject {
         guard !isRunningTests else { return }
         let session = AVAudioSession.sharedInstance()
         do {
-            try session.setCategory(.playback, mode: .default, options: [.mixWithOthers, .duckOthers])
+            try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
             try session.setActive(true)
         } catch {
             // Audio session configuration failed; continue silently without crashing
@@ -251,7 +251,7 @@ final class AudioCueManager: NSObject {
         noteSpacing: Double = 0.50,
         noteDuration: Double = 1.30,
         trailingPad: Double = 0.10,
-        targetPeak: Float = 0.7
+        targetPeak: Float = 0.56
     ) -> AVAudioPCMBuffer? {
         guard !frequencies.isEmpty else { return nil }
         let sampleRate = format.sampleRate
