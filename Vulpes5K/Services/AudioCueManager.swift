@@ -13,8 +13,10 @@ final class AudioCueManager: NSObject {
     private let audioEngine = AVAudioEngine()
     private let playerNode = AVAudioPlayerNode()
     private let chimeFormat = AVAudioFormat(standardFormatWithSampleRate: 44100.0, channels: 1)!
+    private let warmUpChimeBuffer: AVAudioPCMBuffer?
     private let jogChimeBuffer: AVAudioPCMBuffer?
     private let walkChimeBuffer: AVAudioPCMBuffer?
+    private let coolDownChimeBuffer: AVAudioPCMBuffer?
     private var keepAlivePlayer: AVAudioPlayer?
     private var shouldKeepAlive = false
     private var interruptionObserver: NSObjectProtocol?
@@ -23,11 +25,15 @@ final class AudioCueManager: NSObject {
     private let isRunningTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
 
     override init() {
-        // Pre-generate both marimba/kalimba PCM buffers once on initialization
+        // Pre-generate marimba/kalimba PCM buffers once on initialization
+        // Warm-Up: C3 (130.81 Hz) -> C4 (261.63 Hz) -> C5 (523.25 Hz)
         // Jog: C4 (261.63 Hz) -> C5 (523.25 Hz)
         // Walk: C5 (523.25 Hz) -> C4 (261.63 Hz)
+        // Cool-Down: C5 (523.25 Hz) -> C4 (261.63 Hz) -> C3 (130.81 Hz)
+        self.warmUpChimeBuffer = Self.makeChimeBuffer(frequencies: [130.81, 261.63, 523.25], format: chimeFormat)
         self.jogChimeBuffer = Self.makeChimeBuffer(frequencies: [261.63, 523.25], format: chimeFormat)
         self.walkChimeBuffer = Self.makeChimeBuffer(frequencies: [523.25, 261.63], format: chimeFormat)
+        self.coolDownChimeBuffer = Self.makeChimeBuffer(frequencies: [523.25, 261.63, 130.81], format: chimeFormat)
         super.init()
         setupAudioEngine()
         setupInterruptionObserver()
@@ -149,10 +155,14 @@ final class AudioCueManager: NSObject {
     private func playChime(for type: IntervalType) {
         guard !isRunningTests else { return }
         let buffer: AVAudioPCMBuffer? = switch type {
+        case .warmUp:
+            warmUpChimeBuffer
         case .jog:
             jogChimeBuffer
-        case .walk, .warmUp, .coolDown:
+        case .walk:
             walkChimeBuffer
+        case .coolDown:
+            coolDownChimeBuffer
         }
         guard let buffer, ensureEngineRunning() else { return }
         playerNode.stop()

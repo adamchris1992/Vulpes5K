@@ -251,12 +251,17 @@ final class Vulpes5KTests: XCTestCase {
 
     func testMarimbaChimeBufferSynthesis() throws {
         let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 44100.0, channels: 1))
+        let warmUpBuffer = try XCTUnwrap(AudioCueManager.makeChimeBuffer(frequencies: [130.81, 261.63, 523.25], format: format))
         let jogBuffer = try XCTUnwrap(AudioCueManager.makeChimeBuffer(frequencies: [261.63, 523.25], format: format))
         let walkBuffer = try XCTUnwrap(AudioCueManager.makeChimeBuffer(frequencies: [523.25, 261.63], format: format))
+        let coolDownBuffer = try XCTUnwrap(AudioCueManager.makeChimeBuffer(frequencies: [523.25, 261.63, 130.81], format: format))
 
-        // 0.50s spacing + 1.30s ring + 0.10s trailing pad = 1.90s at 44100 Hz
+        // 2-note: 0.50s spacing + 1.30s ring + 0.10s trailing pad = 1.90s at 44100 Hz
         XCTAssertEqual(jogBuffer.frameLength, 83790)
         XCTAssertEqual(walkBuffer.frameLength, 83790)
+        // 3-note: 1.00s spacing + 1.30s ring + 0.10s trailing pad = 2.40s at 44100 Hz
+        XCTAssertEqual(warmUpBuffer.frameLength, 105840)
+        XCTAssertEqual(coolDownBuffer.frameLength, 105840)
 
         let jogSamples = try XCTUnwrap(jogBuffer.floatChannelData?[0])
         var peak: Float = 0
@@ -266,5 +271,13 @@ final class Vulpes5KTests: XCTestCase {
         XCTAssertEqual(peak, 0.56, accuracy: 0.01)
         // Last sample in trailing pad should be silent
         XCTAssertEqual(jogSamples[Int(jogBuffer.frameLength) - 1], 0.0, accuracy: 0.0001)
+
+        let warmUpSamples = try XCTUnwrap(warmUpBuffer.floatChannelData?[0])
+        var warmUpPeak: Float = 0
+        for i in 0..<Int(warmUpBuffer.frameLength) {
+            warmUpPeak = max(warmUpPeak, abs(warmUpSamples[i]))
+        }
+        XCTAssertEqual(warmUpPeak, 0.56, accuracy: 0.01)
+        XCTAssertEqual(warmUpSamples[Int(warmUpBuffer.frameLength) - 1], 0.0, accuracy: 0.0001)
     }
 }
