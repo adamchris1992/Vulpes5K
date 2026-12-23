@@ -107,7 +107,9 @@ struct ContentView: View {
             locationManager: locationManager
         )
         workoutVM.onWorkoutCompleted = {
-            saveCompletedWorkout(workoutVM, settings: settings)
+            if !workoutVM.endedEarly {
+                saveCompletedWorkout(workoutVM, settings: settings)
+            }
             activeFlow = nil
         }
 

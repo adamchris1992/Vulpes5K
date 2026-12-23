@@ -52,6 +52,7 @@ final class WorkoutViewModel {
     let notificationManager = NotificationManager()
 
     var onWorkoutCompleted: (() -> Void)?
+    private(set) var endedEarly: Bool = false
 
     init(
         session: SessionTemplate,
@@ -304,6 +305,7 @@ final class WorkoutViewModel {
             commitIntervalMetrics(elapsed: elapsed)
             recordJogSegmentIfNeeded(elapsed: Int(elapsed))
         }
+        endedEarly = true
         hasCommittedFinalInterval = true
         finishWorkout()
     }

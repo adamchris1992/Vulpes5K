@@ -280,4 +280,25 @@ final class Vulpes5KTests: XCTestCase {
         XCTAssertEqual(warmUpPeak, 0.56, accuracy: 0.01)
         XCTAssertEqual(warmUpSamples[Int(warmUpBuffer.frameLength) - 1], 0.0, accuracy: 0.0001)
     }
+
+    func testEndWorkoutEarlyMarksEndedEarlyFlag() {
+        let session = TrainingCurriculum.session(week: 1, sessionNumber: 1, finishStyle: .continuous)
+        let vm = WorkoutViewModel(
+            session: session,
+            environment: .treadmill,
+            finishStyle: .continuous,
+            audioManager: AudioCueManager(),
+            locationManager: LocationPedometerManager()
+        )
+        var didCompleteCallbackFire = false
+        vm.onWorkoutCompleted = {
+            didCompleteCallbackFire = true
+        }
+        vm.start(strideCalibrationFactor: 1.0)
+        XCTAssertFalse(vm.endedEarly)
+
+        vm.endWorkoutEarly()
+        XCTAssertTrue(didCompleteCallbackFire)
+        XCTAssertTrue(vm.endedEarly)
+    }
 }
