@@ -179,7 +179,7 @@ struct PlanAndSettingsView: View {
 
     private var syllabusSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("36-DAY SCHEDULE")
+            Text("72-DAY SCHEDULE")
                 .font(SZTheme.caption())
                 .foregroundStyle(SZTheme.textSecondary)
 
@@ -197,9 +197,15 @@ struct PlanAndSettingsView: View {
                             Text(dayPlan.summary)
                                 .font(SZTheme.headline())
                                 .foregroundStyle(SZTheme.textPrimary)
-                            Text("\(formatMinutesSeconds(dayPlan.activeDurationSeconds)) active • Est. \(settings.distanceUnit.format(meters: dayPlan.estimatedDistanceKm * 1000))")
-                                .font(SZTheme.caption())
-                                .foregroundStyle(SZTheme.textSecondary)
+                            if dayPlan.isInclinePhase {
+                                Text("5.0 km • 5.0 mph continuous • no walking")
+                                    .font(SZTheme.caption())
+                                    .foregroundStyle(SZTheme.amber)
+                            } else {
+                                Text("\(formatMinutesSeconds(dayPlan.activeDurationSeconds)) active • Est. \(settings.distanceUnit.format(meters: dayPlan.estimatedDistanceKm * 1000))")
+                                    .font(SZTheme.caption())
+                                    .foregroundStyle(SZTheme.textSecondary)
+                            }
                         }
                         Spacer()
                         if isDone {

@@ -14,9 +14,9 @@ struct TrainView: View {
     private var estimatedSessionCalories: Int {
         let kcal = CalorieCalculator.estimatedCalories(
             for: currentTemplate.intervals,
-            finishStyle: settings.finishStyle,
+            finishStyle: currentTemplate.isInclinePhase ? .continuous : settings.finishStyle,
             walkSpeedKph: settings.walkSpeedKph,
-            jogSpeedKph: settings.jogSpeedKph,
+            jogSpeedKph: currentTemplate.isInclinePhase ? TrainingCurriculum.inclineSpeedKph : settings.jogSpeedKph,
             weightKg: settings.weightKg,
             heightCm: settings.heightCm,
             age: settings.userAge
@@ -67,14 +67,18 @@ struct TrainView: View {
     }
 
     private var phaseProgressBar: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 2) {
-                ForEach(1...TrainingCurriculum.totalDays, id: \.self) { day in
+        let ratio = min(1.0, max(0.0, Double(settings.currentDay) / Double(TrainingCurriculum.totalDays)))
+        return VStack(alignment: .leading, spacing: 8) {
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
                     Capsule()
-                        .fill(day <= settings.currentDay ? phaseColor(for: day) : SZTheme.border)
-                        .frame(height: 6)
+                        .fill(SZTheme.border)
+                    Capsule()
+                        .fill(phaseColor(for: settings.currentDay))
+                        .frame(width: max(8, geo.size.width * ratio))
                 }
             }
+            .frame(height: 6)
 
             HStack {
                 Text(currentTemplate.phase.numberLabel.uppercased())
@@ -192,7 +196,8 @@ struct TrainView: View {
         case 1...9: return SZTheme.iceBlue
         case 10...18: return SZTheme.mint
         case 19...27: return SZTheme.amber
-        default: return SZTheme.violet
+        case 28...36: return SZTheme.violet
+        default: return SZTheme.danger
         }
     }
 

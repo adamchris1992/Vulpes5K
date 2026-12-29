@@ -274,7 +274,7 @@ struct SessionTemplate: Identifiable, Hashable, Sendable {
     }
 
     var isInclinePhase: Bool {
-        false
+        day >= 37
     }
 
     var hasDistanceSegments: Bool {
@@ -292,10 +292,12 @@ struct DayScheduleSpec: Sendable {
 }
 
 enum TrainingCurriculum {
-    static let totalDays = 36
+    static let totalDays = 72
+    static let flatPlanDays = 36
     static let warmUpSeconds = 5 * 60
     static let coolDownSeconds = 5 * 60
     static let goal5KMeters = 5000.0
+    static let inclineSpeedKph = 5.0 * 1.609344 // 5.0 mph (8.04672 kph)
 
     static let schedule: [DayScheduleSpec] = [
         DayScheduleSpec(day: 1,  runIntervals: 15, walkIntervals: 15, runSeconds: 30,   walkSeconds: 90, estimatedDistanceKm: 2.515),
@@ -337,12 +339,29 @@ enum TrainingCurriculum {
     ]
 
     static func generatePlan() -> [SessionTemplate] {
-        schedule.map { buildDay($0) }
+        let flatDays = schedule.map { buildDay($0) }
+        let inclineDays = (37...totalDays).map { buildInclineDay($0) }
+        return flatDays + inclineDays
     }
 
     static func session(day: Int) -> SessionTemplate {
         let clampedDay = max(1, min(totalDays, day))
-        return buildDay(schedule[clampedDay - 1])
+        if clampedDay <= flatPlanDays {
+            return buildDay(schedule[clampedDay - 1])
+        }
+        return buildInclineDay(clampedDay)
+    }
+
+    static func inclinePercent(for day: Int) -> Double {
+        switch day {
+        case 37...42: return 0.5
+        case 43...48: return 1.0
+        case 49...54: return 1.5
+        case 55...60: return 2.0
+        case 61...66: return 2.5
+        case 67...72: return 3.0
+        default: return 0.0
+        }
     }
 
     static func phase(for day: Int) -> TrainingPhase {
@@ -350,7 +369,8 @@ enum TrainingCurriculum {
         case 1...9: return .tendonPrep
         case 10...18: return .aerobicBase
         case 19...27: return .enduranceBridge
-        default: return .distanceMastery
+        case 28...36: return .distanceMastery
+        default: return .treadmillIncline
         }
     }
 
@@ -408,6 +428,31 @@ enum TrainingCurriculum {
             estimatedDistanceKm: spec.estimatedDistanceKm,
             isDistanceGoal: isGoalDay,
             targetDistanceMeters: isGoalDay ? goal5KMeters : nil
+        )
+    }
+
+    private static func buildInclineDay(_ day: Int) -> SessionTemplate {
+        let incline = inclinePercent(for: day)
+        let summary = String(format: "5.0 km continuous • 5.0 mph • %.1f%% incline", incline)
+        let interval = WorkoutInterval(
+            type: .jog,
+            durationSeconds: 0,
+            distanceMeters: goal5KMeters,
+            inclinePercent: incline
+        )
+        return SessionTemplate(
+            id: "d\(day)",
+            day: day,
+            phase: .treadmillIncline,
+            summary: summary,
+            intervals: [interval],
+            runIntervals: 1,
+            walkIntervals: 0,
+            runSecondsPerInterval: 0,
+            walkSecondsPerInterval: 0,
+            estimatedDistanceKm: 5.0,
+            isDistanceGoal: true,
+            targetDistanceMeters: goal5KMeters
         )
     }
 

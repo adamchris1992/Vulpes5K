@@ -7,9 +7,9 @@ import XCTest
 final class Vulpes5KTests: XCTestCase {
     func testCurriculumHas36DaysWithExactTotals() {
         let plan = TrainingCurriculum.generatePlan()
-        XCTAssertEqual(plan.count, 36)
+        XCTAssertEqual(plan.count, 72)
         XCTAssertEqual(plan.first?.day, 1)
-        XCTAssertEqual(plan.last?.day, 36)
+        XCTAssertEqual(plan.last?.day, 72)
 
         // Day 1: 15 run / 15 walk, 30s / 90s -> 7:30 run, 22:30 walk, 30:00 active (+ 10m warm/cool = 40:00 total)
         let day1 = TrainingCurriculum.session(day: 1)
@@ -48,14 +48,60 @@ final class Vulpes5KTests: XCTestCase {
     }
 
     func testDayScheduleInternalConsistency() {
-        for day in 1...TrainingCurriculum.totalDays {
+        for day in 1...TrainingCurriculum.flatPlanDays {
             let s = TrainingCurriculum.session(day: day)
             XCTAssertEqual(s.day, day)
+            XCTAssertFalse(s.isInclinePhase)
             XCTAssertEqual(s.activeDurationSeconds, s.totalRunSeconds + s.totalWalkSeconds)
             XCTAssertEqual(s.mainIntervalsCount, s.runIntervals + s.walkIntervals)
             XCTAssertEqual(s.intervals.first?.type, .warmUp)
             XCTAssertEqual(s.intervals.last?.type, .coolDown)
         }
+    }
+
+    func testInclinePhaseDays37To72() {
+        let expected: [(ClosedRange<Int>, Double)] = [
+            (37...42, 0.5),
+            (43...48, 1.0),
+            (49...54, 1.5),
+            (55...60, 2.0),
+            (61...66, 2.5),
+            (67...72, 3.0)
+        ]
+        for (range, incline) in expected {
+            for day in range {
+                let s = TrainingCurriculum.session(day: day)
+                XCTAssertTrue(s.isInclinePhase)
+                XCTAssertTrue(s.hasDistanceSegments)
+                XCTAssertTrue(s.isDistanceGoal)
+                XCTAssertEqual(s.intervals.count, 1)
+                XCTAssertEqual(s.intervals.first?.type, .jog)
+                XCTAssertEqual(s.intervals.first?.distanceMeters ?? 0, 5000.0, accuracy: 0.01)
+                XCTAssertEqual(s.intervals.first?.inclinePercent ?? -1, incline, accuracy: 0.001)
+            }
+        }
+    }
+
+    func testInclineDayLocksTo5MphNoWalkingEvenInGallowayMode() {
+        let day55 = TrainingCurriculum.session(day: 55)
+        let vm = WorkoutViewModel(
+            session: day55,
+            environment: .treadmill,
+            finishStyle: .galloway,
+            walkSpeedKph: 3.5,
+            jogSpeedKph: 10.0,
+            audioManager: AudioCueManager(),
+            locationManager: LocationPedometerManager()
+        )
+        vm.start(strideCalibrationFactor: 1.0)
+        XCTAssertEqual(vm.activePaceType, .jog)
+        XCTAssertEqual(vm.inclineBannerText, "Set Incline to 2.0%")
+
+        // Even past 540s (when Galloway would switch to walk), incline days stay continuous jog at 5.0 mph
+        vm.tick(now: vm.startDate.addingTimeInterval(550))
+        XCTAssertEqual(vm.activePaceType, .jog)
+        let expectedMeters = (5.0 * 1.609344 * 1000.0 / 3600.0) * 550.0
+        XCTAssertEqual(vm.liveDistanceMeters, expectedMeters, accuracy: 1.0)
     }
 
     func testZone2Calculations() {
@@ -75,7 +121,11 @@ final class Vulpes5KTests: XCTestCase {
 
         settings.currentDay = 36
         settings.advanceDay(repeatCurrentDay: false)
-        XCTAssertEqual(settings.currentDay, 36)
+        XCTAssertEqual(settings.currentDay, 37)
+
+        settings.currentDay = 72
+        settings.advanceDay(repeatCurrentDay: false)
+        XCTAssertEqual(settings.currentDay, 72)
     }
 
     func testWorkoutViewModelDateDeltaAndCueAnnouncements() {

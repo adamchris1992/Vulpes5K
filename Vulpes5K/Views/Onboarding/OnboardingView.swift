@@ -103,7 +103,7 @@ struct OnboardingView: View {
             Text("How do you want to finish 5.0 km?")
                 .font(SZTheme.title(26))
                 .foregroundStyle(SZTheme.textPrimary)
-            Text("The 36-day plan builds safely to 5.0 km. You can change your preference later in Settings.")
+            Text("Days 1–36 build safely to 5.0 km, followed by Days 37–72 treadmill incline progression at 5.0 mph.")
                 .font(SZTheme.body())
                 .foregroundStyle(SZTheme.textSecondary)
 

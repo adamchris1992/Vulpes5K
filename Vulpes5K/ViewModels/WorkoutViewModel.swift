@@ -119,6 +119,9 @@ final class WorkoutViewModel {
         guard currentInterval.distanceMeters != nil else {
             return currentInterval.type
         }
+        if session.isInclinePhase {
+            return .jog
+        }
         if finishStyle == .galloway {
             let cyclePos = totalElapsedSeconds.truncatingRemainder(dividingBy: 600.0)
             return cyclePos < 540.0 ? .jog : .walk
@@ -410,9 +413,9 @@ final class WorkoutViewModel {
     private func tickDistanceSegments(now: Date) {
         accumulateDistanceSegmentDelta(until: now)
 
-        // Galloway 9:1 pace transition check
+        // Galloway 9:1 pace transition check (disabled during incline phase: continuous 5.0 mph)
         let paceNow = activePaceType
-        if finishStyle == .galloway && paceNow != lastGallowayPaceType {
+        if !session.isInclinePhase && finishStyle == .galloway && paceNow != lastGallowayPaceType {
             lastGallowayPaceType = paceNow
             let cueInterval = WorkoutInterval(
                 type: paceNow,
@@ -497,6 +500,9 @@ final class WorkoutViewModel {
     }
 
     private func effectiveSpeedKph(for type: IntervalType) -> Double {
+        if session.isInclinePhase {
+            return TrainingCurriculum.inclineSpeedKph
+        }
         if let configured = configuredSpeedKph(for: type) {
             return configured
         }
@@ -516,7 +522,9 @@ final class WorkoutViewModel {
 
     private func effectiveKcalPerMinute(for type: IntervalType, inclinePercent: Double = 0.0) -> Double {
         let speedKph: Double
-        if let configured = configuredSpeedKph(for: type) {
+        if session.isInclinePhase {
+            speedKph = TrainingCurriculum.inclineSpeedKph
+        } else if let configured = configuredSpeedKph(for: type) {
             speedKph = configured
         } else if environment == .outdoor, let pace = locationManager.currentPaceSecondsPerKm, pace > 0 {
             speedKph = 3600.0 / pace
