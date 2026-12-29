@@ -414,7 +414,7 @@ enum TrainingCurriculum {
             summary = "\(formatIntervalDuration(spec.runSeconds)) jog / \(formatIntervalDuration(spec.walkSeconds)) walk (\(spec.runIntervals)J/\(spec.walkIntervals)W)"
         }
 
-        let isGoalDay = spec.day == totalDays
+        let isGoalDay = spec.day == flatPlanDays
         return SessionTemplate(
             id: "d\(spec.day)",
             day: spec.day,
