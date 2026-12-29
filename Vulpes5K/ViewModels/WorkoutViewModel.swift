@@ -206,8 +206,7 @@ final class WorkoutViewModel {
             audioManager.announceInterval(currentInterval)
         }
         liveActivityManager.start(
-            week: session.week,
-            sessionNumber: session.sessionNumber,
+            day: session.day,
             interval: currentInterval,
             index: currentIntervalIndex,
             total: intervals.count,
@@ -325,7 +324,7 @@ final class WorkoutViewModel {
             return
         }
 
-        // Check Week 12 5.0 km distance goal
+        // Check Day 36 5.0 km distance goal
         if session.isDistanceGoal,
            currentInterval.type != .warmUp,
            currentInterval.type != .coolDown,
@@ -369,7 +368,7 @@ final class WorkoutViewModel {
     private func advanceToNextInterval(at now: Date, announce: Bool = true) {
         let nextIndex = currentIntervalIndex + 1
 
-        // If Week 12 open-ended 5K hasn't hit 5.0 km yet and we're about to hit cool-down, append more intervals
+        // If Day 36 open-ended 5K hasn't hit 5.0 km yet and we're about to hit cool-down, append more intervals
         if session.isDistanceGoal,
            nextIndex < intervals.count,
            intervals[nextIndex].type == .coolDown,

@@ -89,8 +89,7 @@ struct OnboardingView: View {
                     isSelected: settings.baseline == level
                 ) {
                     settings.baseline = level
-                    settings.currentWeek = (level == .completeBeginner) ? 0 : 1
-                    settings.currentSession = 1
+                    settings.currentDay = 1
                 }
             }
         }
@@ -104,7 +103,7 @@ struct OnboardingView: View {
             Text("How do you want to finish 5.0 km?")
                 .font(SZTheme.title(26))
                 .foregroundStyle(SZTheme.textPrimary)
-            Text("Both paths build safely to 5.0 km over 12 weeks. You can change this later in Settings.")
+            Text("The 36-day plan builds safely to 5.0 km. You can change your preference later in Settings.")
                 .font(SZTheme.body())
                 .foregroundStyle(SZTheme.textSecondary)
 

@@ -14,8 +14,8 @@ enum BaselineLevel: String, Codable, CaseIterable, Sendable {
 
     var subtitle: String {
         switch self {
-        case .completeBeginner: return "Starts with Week 0: 3 sessions of 20-min brisk walking to prepare joints."
-        case .activeWalker: return "Starts directly at Week 1 with 30s jog / 90s walk intervals."
+        case .completeBeginner: return "Starts at Day 1 with gentle 30s jog / 90s walk intervals."
+        case .activeWalker: return "Starts at Day 1 with 30s jog / 90s walk intervals."
         }
     }
 }
@@ -52,8 +52,8 @@ enum FinishStyle: String, Codable, CaseIterable, Sendable {
 
     var subtitle: String {
         switch self {
-        case .continuous: return "Builds to non-stop running in Weeks 11–12."
-        case .galloway: return "Structured 9 min jog / 1 min walk intervals through the 5.0 km finish."
+        case .continuous: return "Follows the 36-day progression to a continuous 5.0 km run."
+        case .galloway: return "Structured run-walk intervals building to 5.0 km."
         }
     }
 }
@@ -239,11 +239,15 @@ struct WorkoutInterval: Identifiable, Hashable, Sendable {
 
 struct SessionTemplate: Identifiable, Hashable, Sendable {
     let id: String
-    let week: Int
-    let sessionNumber: Int
+    let day: Int
     let phase: TrainingPhase
     let summary: String
     let intervals: [WorkoutInterval]
+    let runIntervals: Int
+    let walkIntervals: Int
+    let runSecondsPerInterval: Int
+    let walkSecondsPerInterval: Int
+    let estimatedDistanceKm: Double
     let isDistanceGoal: Bool
     let targetDistanceMeters: Double?
 
@@ -251,12 +255,26 @@ struct SessionTemplate: Identifiable, Hashable, Sendable {
         intervals.reduce(0) { $0 + $1.durationSeconds }
     }
 
+    var activeDurationSeconds: Int {
+        intervals
+            .filter { $0.type == .jog || $0.type == .walk }
+            .reduce(0) { $0 + $1.durationSeconds }
+    }
+
+    var totalRunSeconds: Int {
+        runIntervals * runSecondsPerInterval
+    }
+
+    var totalWalkSeconds: Int {
+        walkIntervals * walkSecondsPerInterval
+    }
+
     var mainIntervalsCount: Int {
         intervals.filter { $0.type == .jog || $0.type == .walk }.count
     }
 
     var isInclinePhase: Bool {
-        week >= 13
+        false
     }
 
     var hasDistanceSegments: Bool {
@@ -264,46 +282,85 @@ struct SessionTemplate: Identifiable, Hashable, Sendable {
     }
 }
 
-struct WeekPlan: Identifiable, Hashable, Sendable {
-    var id: Int { week }
-    let week: Int
-    let phase: TrainingPhase
-    let title: String
-    let summary: String
-    let sessions: [SessionTemplate]
+struct DayScheduleSpec: Sendable {
+    let day: Int
+    let runIntervals: Int
+    let walkIntervals: Int
+    let runSeconds: Int
+    let walkSeconds: Int
+    let estimatedDistanceKm: Double
 }
 
 enum TrainingCurriculum {
+    static let totalDays = 36
     static let warmUpSeconds = 5 * 60
     static let coolDownSeconds = 5 * 60
     static let goal5KMeters = 5000.0
 
-    static func generatePlan(includeWeekZero: Bool, finishStyle: FinishStyle) -> [WeekPlan] {
-        var weeks: [WeekPlan] = []
-        if includeWeekZero {
-            weeks.append(weekZero())
-        }
-        for week in 1...12 {
-            weeks.append(buildWeek(week, finishStyle: finishStyle))
-        }
-        for week in 13...20 {
-            weeks.append(buildInclineWeek(week, finishStyle: finishStyle))
-        }
-        return weeks
+    static let schedule: [DayScheduleSpec] = [
+        DayScheduleSpec(day: 1,  runIntervals: 15, walkIntervals: 15, runSeconds: 30,   walkSeconds: 90, estimatedDistanceKm: 2.515),
+        DayScheduleSpec(day: 2,  runIntervals: 16, walkIntervals: 15, runSeconds: 31,   walkSeconds: 87, estimatedDistanceKm: 2.567),
+        DayScheduleSpec(day: 3,  runIntervals: 15, walkIntervals: 14, runSeconds: 37,   walkSeconds: 91, estimatedDistanceKm: 2.664),
+        DayScheduleSpec(day: 4,  runIntervals: 15, walkIntervals: 14, runSeconds: 40,   walkSeconds: 88, estimatedDistanceKm: 2.718),
+        DayScheduleSpec(day: 5,  runIntervals: 14, walkIntervals: 13, runSeconds: 47,   walkSeconds: 92, estimatedDistanceKm: 2.807),
+        DayScheduleSpec(day: 6,  runIntervals: 14, walkIntervals: 13, runSeconds: 50,   walkSeconds: 89, estimatedDistanceKm: 2.858),
+        DayScheduleSpec(day: 7,  runIntervals: 14, walkIntervals: 13, runSeconds: 54,   walkSeconds: 86, estimatedDistanceKm: 2.939),
+        DayScheduleSpec(day: 8,  runIntervals: 13, walkIntervals: 12, runSeconds: 62,   walkSeconds: 90, estimatedDistanceKm: 3.009),
+        DayScheduleSpec(day: 9,  runIntervals: 13, walkIntervals: 12, runSeconds: 66,   walkSeconds: 86, estimatedDistanceKm: 3.071),
+        DayScheduleSpec(day: 10, runIntervals: 12, walkIntervals: 11, runSeconds: 76,   walkSeconds: 91, estimatedDistanceKm: 3.157),
+        DayScheduleSpec(day: 11, runIntervals: 12, walkIntervals: 11, runSeconds: 80,   walkSeconds: 87, estimatedDistanceKm: 3.215),
+        DayScheduleSpec(day: 12, runIntervals: 11, walkIntervals: 10, runSeconds: 92,   walkSeconds: 92, estimatedDistanceKm: 3.290),
+        DayScheduleSpec(day: 13, runIntervals: 11, walkIntervals: 10, runSeconds: 97,   walkSeconds: 88, estimatedDistanceKm: 3.368),
+        DayScheduleSpec(day: 14, runIntervals: 11, walkIntervals: 10, runSeconds: 101,  walkSeconds: 84, estimatedDistanceKm: 3.422),
+        DayScheduleSpec(day: 15, runIntervals: 10, walkIntervals: 9,  runSeconds: 116,  walkSeconds: 89, estimatedDistanceKm: 3.488),
+        DayScheduleSpec(day: 16, runIntervals: 10, walkIntervals: 9,  runSeconds: 122,  walkSeconds: 85, estimatedDistanceKm: 3.582),
+        DayScheduleSpec(day: 17, runIntervals: 9,  walkIntervals: 8,  runSeconds: 141,  walkSeconds: 90, estimatedDistanceKm: 3.641),
+        DayScheduleSpec(day: 18, runIntervals: 9,  walkIntervals: 8,  runSeconds: 146,  walkSeconds: 85, estimatedDistanceKm: 3.697),
+        DayScheduleSpec(day: 19, runIntervals: 9,  walkIntervals: 8,  runSeconds: 152,  walkSeconds: 80, estimatedDistanceKm: 3.773),
+        DayScheduleSpec(day: 20, runIntervals: 8,  walkIntervals: 7,  runSeconds: 178,  walkSeconds: 86, estimatedDistanceKm: 3.856),
+        DayScheduleSpec(day: 21, runIntervals: 8,  walkIntervals: 7,  runSeconds: 184,  walkSeconds: 81, estimatedDistanceKm: 3.924),
+        DayScheduleSpec(day: 22, runIntervals: 7,  walkIntervals: 6,  runSeconds: 217,  walkSeconds: 88, estimatedDistanceKm: 3.985),
+        DayScheduleSpec(day: 23, runIntervals: 7,  walkIntervals: 6,  runSeconds: 225,  walkSeconds: 81, estimatedDistanceKm: 4.064),
+        DayScheduleSpec(day: 24, runIntervals: 7,  walkIntervals: 6,  runSeconds: 232,  walkSeconds: 74, estimatedDistanceKm: 4.126),
+        DayScheduleSpec(day: 25, runIntervals: 6,  walkIntervals: 5,  runSeconds: 279,  walkSeconds: 82, estimatedDistanceKm: 4.200),
+        DayScheduleSpec(day: 26, runIntervals: 6,  walkIntervals: 5,  runSeconds: 288,  walkSeconds: 74, estimatedDistanceKm: 4.276),
+        DayScheduleSpec(day: 27, runIntervals: 5,  walkIntervals: 4,  runSeconds: 355,  walkSeconds: 82, estimatedDistanceKm: 4.334),
+        DayScheduleSpec(day: 28, runIntervals: 5,  walkIntervals: 4,  runSeconds: 366,  walkSeconds: 72, estimatedDistanceKm: 4.412),
+        DayScheduleSpec(day: 29, runIntervals: 4,  walkIntervals: 3,  runSeconds: 470,  walkSeconds: 84, estimatedDistanceKm: 4.484),
+        DayScheduleSpec(day: 30, runIntervals: 4,  walkIntervals: 3,  runSeconds: 483,  walkSeconds: 70, estimatedDistanceKm: 4.553),
+        DayScheduleSpec(day: 31, runIntervals: 4,  walkIntervals: 3,  runSeconds: 496,  walkSeconds: 57, estimatedDistanceKm: 4.626),
+        DayScheduleSpec(day: 32, runIntervals: 3,  walkIntervals: 2,  runSeconds: 678,  walkSeconds: 66, estimatedDistanceKm: 4.694),
+        DayScheduleSpec(day: 33, runIntervals: 3,  walkIntervals: 2,  runSeconds: 695,  walkSeconds: 47, estimatedDistanceKm: 4.765),
+        DayScheduleSpec(day: 34, runIntervals: 2,  walkIntervals: 1,  runSeconds: 1068, walkSeconds: 54, estimatedDistanceKm: 4.835),
+        DayScheduleSpec(day: 35, runIntervals: 2,  walkIntervals: 1,  runSeconds: 1093, walkSeconds: 15, estimatedDistanceKm: 4.903),
+        DayScheduleSpec(day: 36, runIntervals: 1,  walkIntervals: 0,  runSeconds: 2237, walkSeconds: 0,  estimatedDistanceKm: 5.000),
+    ]
+
+    static func generatePlan() -> [SessionTemplate] {
+        schedule.map { buildDay($0) }
     }
 
-    static func session(week: Int, sessionNumber: Int, finishStyle: FinishStyle) -> SessionTemplate {
-        let clampedWeek = max(0, min(20, week))
-        let clampedSession = max(1, min(3, sessionNumber))
-        let weekPlan: WeekPlan
-        if clampedWeek == 0 {
-            weekPlan = weekZero()
-        } else if clampedWeek <= 12 {
-            weekPlan = buildWeek(clampedWeek, finishStyle: finishStyle)
-        } else {
-            weekPlan = buildInclineWeek(clampedWeek, finishStyle: finishStyle)
+    static func session(day: Int) -> SessionTemplate {
+        let clampedDay = max(1, min(totalDays, day))
+        return buildDay(schedule[clampedDay - 1])
+    }
+
+    static func phase(for day: Int) -> TrainingPhase {
+        switch day {
+        case 1...9: return .tendonPrep
+        case 10...18: return .aerobicBase
+        case 19...27: return .enduranceBridge
+        default: return .distanceMastery
         }
-        return weekPlan.sessions[clampedSession - 1]
+    }
+
+    static func formatIntervalDuration(_ seconds: Int) -> String {
+        if seconds < 60 {
+            return "\(seconds)s"
+        }
+        let mins = seconds / 60
+        let secs = seconds % 60
+        return String(format: "%d:%02d", mins, secs)
     }
 
     static func zone2CeilingBPM(age: Int?) -> Int? {
@@ -318,109 +375,40 @@ enum TrainingCurriculum {
         return Int((Double(maxHR) * 0.70).rounded())
     }
 
-    private static func weekZero() -> WeekPlan {
-        let intervals = wrapWithWarmUpAndCoolDown([
-            WorkoutInterval(type: .walk, durationSeconds: 20 * 60)
-        ])
-        let sessions = (1...3).map { num in
-            SessionTemplate(
-                id: "w0-s\(num)",
-                week: 0,
-                sessionNumber: num,
-                phase: .prep,
-                summary: "20 min brisk walk",
-                intervals: intervals,
-                isDistanceGoal: false,
-                targetDistanceMeters: nil
-            )
-        }
-        return WeekPlan(
-            week: 0,
-            phase: .prep,
-            title: "Brisk Walk Prep",
-            summary: "20 min brisk walk × 3",
-            sessions: sessions
-        )
-    }
-
-    private static func buildWeek(_ week: Int, finishStyle: FinishStyle) -> WeekPlan {
-        let (phase, title, summary, coreIntervals, isDistanceGoal): (TrainingPhase, String, String, [WorkoutInterval], Bool) = {
-            switch week {
-            case 1:
-                return (.tendonPrep, "Week 1", "30s jog / 90s walk × 8", repeated(jog: 30, walk: 90, count: 8), false)
-            case 2:
-                return (.tendonPrep, "Week 2", "45s jog / 75s walk × 8", repeated(jog: 45, walk: 75, count: 8), false)
-            case 3:
-                return (.tendonPrep, "Week 3", "60s jog / 60s walk × 10", repeated(jog: 60, walk: 60, count: 10), false)
-            case 4:
-                return (.aerobicBase, "Week 4", "90s jog / 60s walk × 8", repeated(jog: 90, walk: 60, count: 8), false)
-            case 5:
-                return (.aerobicBase, "Week 5", "2 min jog / 60s walk × 8", repeated(jog: 120, walk: 60, count: 8), false)
-            case 6:
-                return (.aerobicBase, "Week 6", "3 min jog / 60s walk × 6", repeated(jog: 180, walk: 60, count: 6), false)
-            case 7:
-                return (.enduranceBridge, "Week 7", "5 min jog / 90s walk × 4", repeated(jog: 300, walk: 90, count: 4), false)
-            case 8:
-                return (.enduranceBridge, "Week 8", "8 min jog / 90s walk × 3", repeated(jog: 480, walk: 90, count: 3), false)
-            case 9:
-                return (.enduranceBridge, "Week 9", "12 min jog / 2 min walk × 2", repeated(jog: 720, walk: 120, count: 2), false)
-            case 10:
-                return (.distanceMastery, "Week 10", "15 min jog / 2 min walk / 15 min jog", [
-                    WorkoutInterval(type: .jog, durationSeconds: 15 * 60),
-                    WorkoutInterval(type: .walk, durationSeconds: 2 * 60),
-                    WorkoutInterval(type: .jog, durationSeconds: 15 * 60)
-                ], false)
-            case 11:
-                if finishStyle == .galloway {
-                    return (.distanceMastery, "Week 11", "9 min jog / 1 min walk × 3", repeated(jog: 9 * 60, walk: 60, count: 3), false)
-                } else {
-                    return (.distanceMastery, "Week 11", "25 min continuous jog", [
-                        WorkoutInterval(type: .jog, durationSeconds: 25 * 60)
-                    ], false)
-                }
-            default:
-                // Week 12: Open-ended until 5.0 km is reached
-                if finishStyle == .galloway {
-                    return (.distanceMastery, "Week 12 (5K Goal)", "9 min jog / 1 min walk until 5.0 km", repeated(jog: 9 * 60, walk: 60, count: 6), true)
-                } else {
-                    return (.distanceMastery, "Week 12 (5K Goal)", "Continuous jog until 5.0 km", [
-                        WorkoutInterval(type: .jog, durationSeconds: 60 * 60)
-                    ], true)
-                }
+    private static func buildDay(_ spec: DayScheduleSpec) -> SessionTemplate {
+        var core: [WorkoutInterval] = []
+        core.reserveCapacity(spec.runIntervals + spec.walkIntervals)
+        for i in 0..<spec.runIntervals {
+            core.append(WorkoutInterval(type: .jog, durationSeconds: spec.runSeconds))
+            if i < spec.walkIntervals {
+                core.append(WorkoutInterval(type: .walk, durationSeconds: spec.walkSeconds))
             }
-        }()
-
-        let wrapped = wrapWithWarmUpAndCoolDown(coreIntervals)
-        let sessions = (1...3).map { num in
-            SessionTemplate(
-                id: "w\(week)-s\(num)",
-                week: week,
-                sessionNumber: num,
-                phase: phase,
-                summary: summary,
-                intervals: wrapped,
-                isDistanceGoal: isDistanceGoal,
-                targetDistanceMeters: isDistanceGoal ? goal5KMeters : nil
-            )
         }
 
-        return WeekPlan(
-            week: week,
-            phase: phase,
-            title: title,
+        let summary: String
+        if spec.walkIntervals == 0 {
+            summary = "\(formatIntervalDuration(spec.runSeconds)) continuous jog (5.0 km)"
+        } else if spec.runIntervals == spec.walkIntervals {
+            summary = "\(formatIntervalDuration(spec.runSeconds)) jog / \(formatIntervalDuration(spec.walkSeconds)) walk × \(spec.runIntervals)"
+        } else {
+            summary = "\(formatIntervalDuration(spec.runSeconds)) jog / \(formatIntervalDuration(spec.walkSeconds)) walk (\(spec.runIntervals)J/\(spec.walkIntervals)W)"
+        }
+
+        let isGoalDay = spec.day == totalDays
+        return SessionTemplate(
+            id: "d\(spec.day)",
+            day: spec.day,
+            phase: phase(for: spec.day),
             summary: summary,
-            sessions: sessions
+            intervals: wrapWithWarmUpAndCoolDown(core),
+            runIntervals: spec.runIntervals,
+            walkIntervals: spec.walkIntervals,
+            runSecondsPerInterval: spec.runSeconds,
+            walkSecondsPerInterval: spec.walkSeconds,
+            estimatedDistanceKm: spec.estimatedDistanceKm,
+            isDistanceGoal: isGoalDay,
+            targetDistanceMeters: isGoalDay ? goal5KMeters : nil
         )
-    }
-
-    private static func repeated(jog: Int, walk: Int, count: Int) -> [WorkoutInterval] {
-        var result: [WorkoutInterval] = []
-        result.reserveCapacity(count * 2)
-        for _ in 0..<count {
-            result.append(WorkoutInterval(type: .jog, durationSeconds: jog))
-            result.append(WorkoutInterval(type: .walk, durationSeconds: walk))
-        }
-        return result
     }
 
     private static func wrapWithWarmUpAndCoolDown(_ core: [WorkoutInterval]) -> [WorkoutInterval] {
@@ -430,122 +418,6 @@ enum TrainingCurriculum {
         result.append(contentsOf: core)
         result.append(WorkoutInterval(type: .coolDown, durationSeconds: coolDownSeconds))
         return result
-    }
-
-    private static func hillSegment(km: Double, incline: Double) -> WorkoutInterval {
-        WorkoutInterval(
-            type: .jog,
-            durationSeconds: 0,
-            distanceMeters: km * 1000.0,
-            inclinePercent: incline
-        )
-    }
-
-    private static func repeatedHill(peakKm: Double, peakIncline: Double, flatKm: Double, count: Int) -> [WorkoutInterval] {
-        var result: [WorkoutInterval] = []
-        result.reserveCapacity(count * 2)
-        for _ in 0..<count {
-            result.append(hillSegment(km: peakKm, incline: peakIncline))
-            result.append(hillSegment(km: flatKm, incline: 0.0))
-        }
-        return result
-    }
-
-    private static func buildInclineWeek(_ week: Int, finishStyle: FinishStyle) -> WeekPlan {
-        let styleSuffix = finishStyle == .galloway ? " • Galloway 9:1" : ""
-        let (title, summary, s1Incline, s2Summary, s2Segments): (String, String, Double, String, [WorkoutInterval]) = {
-            switch week {
-            case 13:
-                let s2 = [hillSegment(km: 1.0, incline: 0.0)]
-                    + repeatedHill(peakKm: 0.5, peakIncline: 2.0, flatKm: 0.25, count: 4)
-                    + [hillSegment(km: 1.0, incline: 0.0)]
-                return ("Week 13", "Steady 1.0% / Rolling 2.0%\(styleSuffix)", 1.0, "Rolling 2.0% Hills (5.0 km)\(styleSuffix)", s2)
-            case 14:
-                let s2 = [hillSegment(km: 1.0, incline: 0.0)]
-                    + repeatedHill(peakKm: 0.5, peakIncline: 3.0, flatKm: 0.25, count: 4)
-                    + [hillSegment(km: 1.0, incline: 0.0)]
-                return ("Week 14", "Steady 1.5% / Rolling 3.0%\(styleSuffix)", 1.5, "Rolling 3.0% Hills (5.0 km)\(styleSuffix)", s2)
-            case 15:
-                let s2 = [hillSegment(km: 0.75, incline: 0.0)]
-                    + repeatedHill(peakKm: 0.5, peakIncline: 4.0, flatKm: 0.25, count: 5)
-                    + [hillSegment(km: 0.5, incline: 0.0)]
-                return ("Week 15", "Steady 2.0% / Rolling 4.0%\(styleSuffix)", 2.0, "Rolling 4.0% Hills (5.0 km)\(styleSuffix)", s2)
-            case 16:
-                let s2 = [hillSegment(km: 1.0, incline: 0.0)]
-                    + repeatedHill(peakKm: 0.5, peakIncline: 3.0, flatKm: 0.5, count: 3)
-                    + [hillSegment(km: 1.0, incline: 0.0)]
-                return ("Week 16 • Deload", "Deload: 1.5% / Rolling 3.0%\(styleSuffix)", 1.5, "Deload Rolling 3.0% (5.0 km)\(styleSuffix)", s2)
-            case 17:
-                let s2 = [hillSegment(km: 0.75, incline: 0.0)]
-                    + repeatedHill(peakKm: 0.5, peakIncline: 5.0, flatKm: 0.25, count: 5)
-                    + [hillSegment(km: 0.5, incline: 0.0)]
-                return ("Week 17", "Steady 2.5% / Rolling 5.0%\(styleSuffix)", 2.5, "Rolling 5.0% Hills (5.0 km)\(styleSuffix)", s2)
-            case 18:
-                let s2 = [hillSegment(km: 0.75, incline: 0.0)]
-                    + repeatedHill(peakKm: 0.6, peakIncline: 6.0, flatKm: 0.3, count: 4)
-                    + [hillSegment(km: 0.65, incline: 0.0)]
-                return ("Week 18", "Steady 3.0% / Rolling 6.0%\(styleSuffix)", 3.0, "Rolling 6.0% Hills (5.0 km)\(styleSuffix)", s2)
-            case 19:
-                let s2 = [hillSegment(km: 0.75, incline: 0.0)]
-                    + repeatedHill(peakKm: 0.5, peakIncline: 7.0, flatKm: 0.4, count: 4)
-                    + [hillSegment(km: 0.65, incline: 0.0)]
-                return ("Week 19", "Steady 3.5% / Rolling 7.0%\(styleSuffix)", 3.5, "Rolling 7.0% Hills (5.0 km)\(styleSuffix)", s2)
-            default: // Week 20 Peak
-                let s2 = [
-                    hillSegment(km: 0.5, incline: 0.0),
-                    hillSegment(km: 0.5, incline: 3.0),
-                    hillSegment(km: 0.2, incline: 0.0),
-                    hillSegment(km: 0.5, incline: 5.0),
-                    hillSegment(km: 0.2, incline: 0.0),
-                    hillSegment(km: 0.5, incline: 8.0),
-                    hillSegment(km: 0.2, incline: 0.0),
-                    hillSegment(km: 0.5, incline: 5.0),
-                    hillSegment(km: 0.2, incline: 0.0),
-                    hillSegment(km: 0.5, incline: 3.0),
-                    hillSegment(km: 1.2, incline: 0.0)
-                ]
-                return ("Week 20 • Peak", "Steady 4.0% / Hill Pyramid 8.0%\(styleSuffix)", 4.0, "Hill Pyramid 3%→8%→3% (5.0 km)\(styleSuffix)", s2)
-            }
-        }()
-
-        let s1 = SessionTemplate(
-            id: "w\(week)-s1",
-            week: week,
-            sessionNumber: 1,
-            phase: .treadmillIncline,
-            summary: String(format: "Steady Hill %.1f%% (5.0 km)\(styleSuffix)", s1Incline),
-            intervals: [hillSegment(km: 5.0, incline: s1Incline)],
-            isDistanceGoal: true,
-            targetDistanceMeters: goal5KMeters
-        )
-        let s2 = SessionTemplate(
-            id: "w\(week)-s2",
-            week: week,
-            sessionNumber: 2,
-            phase: .treadmillIncline,
-            summary: s2Summary,
-            intervals: s2Segments,
-            isDistanceGoal: true,
-            targetDistanceMeters: goal5KMeters
-        )
-        let s3 = SessionTemplate(
-            id: "w\(week)-s3",
-            week: week,
-            sessionNumber: 3,
-            phase: .treadmillIncline,
-            summary: "Flat Recovery 0.0% (5.0 km)\(styleSuffix)",
-            intervals: [hillSegment(km: 5.0, incline: 0.0)],
-            isDistanceGoal: true,
-            targetDistanceMeters: goal5KMeters
-        )
-
-        return WeekPlan(
-            week: week,
-            phase: .treadmillIncline,
-            title: title,
-            summary: summary,
-            sessions: [s1, s2, s3]
-        )
     }
 }
 

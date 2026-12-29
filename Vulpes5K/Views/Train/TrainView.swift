@@ -8,11 +8,7 @@ struct TrainView: View {
     @State private var selectedEnvironment: WorkoutEnvironment = .outdoor
 
     private var currentTemplate: SessionTemplate {
-        TrainingCurriculum.session(
-            week: settings.currentWeek,
-            sessionNumber: settings.currentSession,
-            finishStyle: settings.finishStyle
-        )
+        TrainingCurriculum.session(day: settings.currentDay)
     }
 
     private var estimatedSessionCalories: Int {
@@ -59,7 +55,7 @@ struct TrainView: View {
 
     private var headerSection: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("WEEK \(settings.currentWeek) • SESSION \(settings.currentSession) OF 3")
+            Text("DAY \(settings.currentDay) OF \(TrainingCurriculum.totalDays)")
                 .font(SZTheme.caption())
                 .tracking(1.2)
                 .foregroundStyle(SZTheme.mint)
@@ -72,10 +68,10 @@ struct TrainView: View {
 
     private var phaseProgressBar: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 3) {
-                ForEach(1...20, id: \.self) { week in
+            HStack(spacing: 2) {
+                ForEach(1...TrainingCurriculum.totalDays, id: \.self) { day in
                     Capsule()
-                        .fill(week <= settings.currentWeek ? phaseColor(for: week) : SZTheme.border)
+                        .fill(day <= settings.currentDay ? phaseColor(for: day) : SZTheme.border)
                         .frame(height: 6)
                 }
             }
@@ -131,10 +127,10 @@ struct TrainView: View {
                             .foregroundStyle(SZTheme.textSecondary)
                     }
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text(currentTemplate.isDistanceGoal ? "5.0 km" : formattedMinutes(currentTemplate.totalDurationSeconds))
+                        Text(currentTemplate.isDistanceGoal ? "5.0 km" : formattedMinutes(currentTemplate.activeDurationSeconds))
                             .font(SZTheme.metricValue(22))
                             .foregroundStyle(SZTheme.textPrimary)
-                        Text(currentTemplate.isDistanceGoal ? "GOAL" : "TOTAL")
+                        Text(currentTemplate.isDistanceGoal ? "GOAL" : "ACTIVE")
                             .font(SZTheme.caption())
                             .foregroundStyle(SZTheme.textSecondary)
                     }
@@ -150,6 +146,9 @@ struct TrainView: View {
                 legendDot(color: IntervalType.jog.color, label: "Jog")
                 legendDot(color: IntervalType.walk.color, label: "Walk")
                 Spacer()
+                Text("Est. \(settings.distanceUnit.format(meters: currentTemplate.estimatedDistanceKm * 1000))")
+                    .font(SZTheme.caption())
+                    .foregroundStyle(SZTheme.textSecondary)
             }
 
             if currentTemplate.isInclinePhase {
@@ -188,18 +187,19 @@ struct TrainView: View {
         }
     }
 
-    private func phaseColor(for week: Int) -> Color {
-        switch week {
-        case 1...3: return SZTheme.iceBlue
-        case 4...6: return SZTheme.mint
-        case 7...9: return SZTheme.amber
-        case 10...12: return SZTheme.violet
-        default: return SZTheme.danger
+    private func phaseColor(for day: Int) -> Color {
+        switch day {
+        case 1...9: return SZTheme.iceBlue
+        case 10...18: return SZTheme.mint
+        case 19...27: return SZTheme.amber
+        default: return SZTheme.violet
         }
     }
 
     private func formattedMinutes(_ seconds: Int) -> String {
-        "\(seconds / 60) min"
+        let mins = seconds / 60
+        let secs = seconds % 60
+        return String(format: "%d:%02d", mins, secs)
     }
 }
 
@@ -224,7 +224,7 @@ struct IntervalTimelineBar: View {
 
 #Preview {
     TrainView(
-        settings: UserSettings(hasCompletedOnboarding: true, currentWeek: 4, currentSession: 2),
+        settings: UserSettings(hasCompletedOnboarding: true, currentDay: 6),
         onStartWorkout: { _, _ in }
     )
     .modelContainer(PreviewSampleData.container)

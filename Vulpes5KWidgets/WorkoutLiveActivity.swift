@@ -47,7 +47,7 @@ struct WorkoutLiveActivity: Widget {
                             .tint(accent)
 
                             HStack {
-                                Text("Week \(context.attributes.week) • Session \(context.attributes.sessionNumber)")
+                                Text("Day \(context.attributes.day) of 36")
                                 Spacer()
                                 Text("Interval \(context.state.intervalIndex + 1) of \(context.state.totalIntervals)")
                             }
@@ -106,7 +106,7 @@ struct WorkoutLiveActivity: Widget {
                         .font(.system(size: 12, weight: .bold, design: .rounded))
                         .foregroundStyle(Color(red: 245 / 255, green: 158 / 255, blue: 11 / 255))
                 } else {
-                    Text("Week \(context.attributes.week) • S\(context.attributes.sessionNumber)")
+                    Text("Day \(context.attributes.day) of 36")
                         .font(.system(size: 12, weight: .semibold, design: .rounded))
                         .foregroundStyle(Color(white: 0.65))
                 }

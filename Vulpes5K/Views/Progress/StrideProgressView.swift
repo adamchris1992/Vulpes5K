@@ -175,8 +175,8 @@ struct StrideProgressView: View {
                 accent: SZTheme.mint
             )
             statTile(
-                title: "CURRENT WEEK",
-                value: "Week \(settings.currentWeek)",
+                title: "CURRENT DAY",
+                value: "Day \(settings.currentDay)",
                 accent: SZTheme.amber
             )
         }
@@ -231,7 +231,7 @@ struct StrideProgressView: View {
     private func sessionRow(_ item: WorkoutSession) -> some View {
         HStack {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Week \(item.week) • Session \(item.sessionNumber)")
+                Text("Day \(item.effectiveDay)")
                     .font(SZTheme.headline())
                     .foregroundStyle(SZTheme.textPrimary)
                 Text("\(item.date.formatted(date: .abbreviated, time: .omitted)) • \(item.environment.title)")
@@ -257,6 +257,6 @@ struct StrideProgressView: View {
 }
 
 #Preview {
-    StrideProgressView(settings: UserSettings(hasCompletedOnboarding: true, currentWeek: 4, currentSession: 2))
+    StrideProgressView(settings: UserSettings(hasCompletedOnboarding: true, currentDay: 6))
         .modelContainer(PreviewSampleData.container)
 }

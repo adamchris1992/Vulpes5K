@@ -16,6 +16,7 @@ final class UserSettings {
     var heightCm: Double?
     var currentWeek: Int
     var currentSession: Int
+    var currentDay: Int = 1
     var voiceCuesEnabled: Bool
     var hapticsEnabled: Bool
     var healthKitEnabled: Bool
@@ -38,6 +39,7 @@ final class UserSettings {
         heightCm: Double? = nil,
         currentWeek: Int = 1,
         currentSession: Int = 1,
+        currentDay: Int = 1,
         voiceCuesEnabled: Bool = true,
         hapticsEnabled: Bool = true,
         healthKitEnabled: Bool = false,
@@ -59,6 +61,7 @@ final class UserSettings {
         self.heightCm = heightCm
         self.currentWeek = currentWeek
         self.currentSession = currentSession
+        self.currentDay = currentDay
         self.voiceCuesEnabled = voiceCuesEnabled
         self.hapticsEnabled = hapticsEnabled
         self.healthKitEnabled = healthKitEnabled
@@ -93,19 +96,17 @@ final class UserSettings {
         set { profileUnitRaw = newValue.rawValue }
     }
 
-    func advanceSession(repeatCurrentWeek: Bool) {
-        if repeatCurrentWeek {
-            currentSession = 1
+    func advanceDay(repeatCurrentDay: Bool = false) {
+        if repeatCurrentDay {
             return
         }
-        if currentSession < 3 {
-            currentSession += 1
-        } else {
-            currentSession = 1
-            if currentWeek < 20 {
-                currentWeek += 1
-            }
+        if currentDay < TrainingCurriculum.totalDays {
+            currentDay += 1
         }
+    }
+
+    func advanceSession(repeatCurrentWeek: Bool) {
+        advanceDay(repeatCurrentDay: repeatCurrentWeek)
     }
 }
 
@@ -115,6 +116,7 @@ final class WorkoutSession {
     var date: Date
     var week: Int
     var sessionNumber: Int
+    var day: Int = 0
     var environmentRaw: String
     var durationSeconds: Int
     var distanceMeters: Double
@@ -129,8 +131,9 @@ final class WorkoutSession {
     init(
         id: UUID = UUID(),
         date: Date = .now,
-        week: Int,
-        sessionNumber: Int,
+        week: Int = 0,
+        sessionNumber: Int = 0,
+        day: Int = 0,
         environment: WorkoutEnvironment,
         durationSeconds: Int,
         distanceMeters: Double,
@@ -146,6 +149,7 @@ final class WorkoutSession {
         self.date = date
         self.week = week
         self.sessionNumber = sessionNumber
+        self.day = day
         self.environmentRaw = environment.rawValue
         self.durationSeconds = durationSeconds
         self.distanceMeters = distanceMeters
@@ -156,6 +160,11 @@ final class WorkoutSession {
         self.jointCheckRaw = jointCheck.rawValue
         self.strengthCompleted = strengthCompleted
         self.notes = notes
+    }
+
+    var effectiveDay: Int {
+        if day > 0 { return day }
+        return max(1, (max(1, week) - 1) * 3 + max(1, sessionNumber))
     }
 
     var environment: WorkoutEnvironment {
@@ -185,14 +194,15 @@ enum PreviewSampleData {
             distanceUnit: .km,
             userAge: 32,
             currentWeek: 4,
-            currentSession: 2
+            currentSession: 2,
+            currentDay: 6
         )
         container.mainContext.insert(settings)
 
         let samples = [
-            WorkoutSession(date: .now.addingTimeInterval(-86400 * 6), week: 3, sessionNumber: 2, environment: .outdoor, durationSeconds: 1800, distanceMeters: 3100, jogDurationSeconds: 600, jogDistanceMeters: 1450, rpe: 5, jointCheck: .none, strengthCompleted: true),
-            WorkoutSession(date: .now.addingTimeInterval(-86400 * 4), week: 3, sessionNumber: 3, environment: .treadmill, durationSeconds: 1800, distanceMeters: 3250, jogDurationSeconds: 600, jogDistanceMeters: 1500, rpe: 6, jointCheck: .none, strengthCompleted: true),
-            WorkoutSession(date: .now.addingTimeInterval(-86400 * 2), week: 4, sessionNumber: 1, environment: .outdoor, durationSeconds: 1800, distanceMeters: 3420, jogDurationSeconds: 720, jogDistanceMeters: 1750, rpe: 6, jointCheck: .mildTightness, strengthCompleted: false)
+            WorkoutSession(date: .now.addingTimeInterval(-86400 * 6), day: 3, environment: .outdoor, durationSeconds: 1800, distanceMeters: 2660, jogDurationSeconds: 555, jogDistanceMeters: 1200, rpe: 5, jointCheck: .none, strengthCompleted: true),
+            WorkoutSession(date: .now.addingTimeInterval(-86400 * 4), day: 4, environment: .treadmill, durationSeconds: 1830, distanceMeters: 2720, jogDurationSeconds: 600, jogDistanceMeters: 1300, rpe: 6, jointCheck: .none, strengthCompleted: true),
+            WorkoutSession(date: .now.addingTimeInterval(-86400 * 2), day: 5, environment: .outdoor, durationSeconds: 1854, distanceMeters: 2810, jogDurationSeconds: 658, jogDistanceMeters: 1450, rpe: 6, jointCheck: .mildTightness, strengthCompleted: false)
         ]
         samples.forEach { container.mainContext.insert($0) }
         return container

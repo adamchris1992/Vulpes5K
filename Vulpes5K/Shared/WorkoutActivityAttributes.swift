@@ -33,6 +33,5 @@ struct WorkoutActivityAttributes: ActivityAttributes {
         }
     }
 
-    let week: Int
-    let sessionNumber: Int
+    let day: Int
 }

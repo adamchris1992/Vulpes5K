@@ -123,8 +123,7 @@ struct ContentView: View {
 
         let sessionRecord = WorkoutSession(
             date: workoutVM.startDate,
-            week: workoutVM.session.week,
-            sessionNumber: workoutVM.session.sessionNumber,
+            day: workoutVM.session.day,
             environment: workoutVM.environment,
             durationSeconds: Int(workoutVM.totalElapsedSeconds),
             distanceMeters: finalDistanceMeters,
@@ -138,7 +137,7 @@ struct ContentView: View {
         modelContext.insert(sessionRecord)
 
         settings.extraRestRecommended = false
-        settings.advanceSession(repeatCurrentWeek: false)
+        settings.advanceDay(repeatCurrentDay: false)
 
         let endDate = workoutVM.endDate ?? Date()
         let routePoints = workoutVM.locationManager.routePoints

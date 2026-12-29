@@ -8,8 +8,7 @@ final class LiveActivityManager {
     private let isRunningTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
 
     func start(
-        week: Int,
-        sessionNumber: Int,
+        day: Int,
         interval: WorkoutInterval,
         index: Int,
         total: Int,
@@ -18,7 +17,7 @@ final class LiveActivityManager {
         guard !isRunningTests, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         end()
 
-        let attributes = WorkoutActivityAttributes(week: week, sessionNumber: sessionNumber)
+        let attributes = WorkoutActivityAttributes(day: day)
         let state = WorkoutActivityAttributes.ContentState(
             intervalTitle: interval.type.title,
             intervalKind: interval.type.rawValue,

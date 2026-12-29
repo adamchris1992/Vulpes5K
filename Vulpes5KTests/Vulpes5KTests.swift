@@ -5,32 +5,57 @@ import XCTest
 
 @MainActor
 final class Vulpes5KTests: XCTestCase {
-    func testCurriculumIncludesWeekZeroWhenEnabled() {
-        // Week 0 + Weeks 1..20 = 21 weeks
-        let plan = TrainingCurriculum.generatePlan(includeWeekZero: true, finishStyle: .continuous)
-        XCTAssertEqual(plan.count, 21)
-        XCTAssertEqual(plan.first?.week, 0)
-        XCTAssertEqual(plan.first?.sessions.count, 3)
+    func testCurriculumHas36DaysWithExactTotals() {
+        let plan = TrainingCurriculum.generatePlan()
+        XCTAssertEqual(plan.count, 36)
+        XCTAssertEqual(plan.first?.day, 1)
+        XCTAssertEqual(plan.last?.day, 36)
 
-        // Warm-up (5m) + 20m walk + Cool-down (5m) = 30m
-        XCTAssertEqual(plan.first?.sessions.first?.totalDurationSeconds, 30 * 60)
+        // Day 1: 15 run / 15 walk, 30s / 90s -> 7:30 run, 22:30 walk, 30:00 active (+ 10m warm/cool = 40:00 total)
+        let day1 = TrainingCurriculum.session(day: 1)
+        XCTAssertEqual(day1.runIntervals, 15)
+        XCTAssertEqual(day1.walkIntervals, 15)
+        XCTAssertEqual(day1.totalRunSeconds, 7 * 60 + 30)
+        XCTAssertEqual(day1.totalWalkSeconds, 22 * 60 + 30)
+        XCTAssertEqual(day1.activeDurationSeconds, 30 * 60)
+        XCTAssertEqual(day1.totalDurationSeconds, 40 * 60)
+        XCTAssertEqual(day1.intervals.count, 32) // warmUp + 30 + coolDown
+
+        // Day 2: 16 run / 15 walk, 31s / 87s -> 8:16 run, 21:45 walk, 30:01 active
+        let day2 = TrainingCurriculum.session(day: 2)
+        XCTAssertEqual(day2.runIntervals, 16)
+        XCTAssertEqual(day2.walkIntervals, 15)
+        XCTAssertEqual(day2.totalRunSeconds, 8 * 60 + 16)
+        XCTAssertEqual(day2.totalWalkSeconds, 21 * 60 + 45)
+        XCTAssertEqual(day2.activeDurationSeconds, 30 * 60 + 1)
+        XCTAssertEqual(day2.intervals.count, 33) // warmUp + 31 + coolDown
+
+        // Day 35: 2 run / 1 walk, 1093s / 15s -> 36:26 run, 0:15 walk, 36:41 active
+        let day35 = TrainingCurriculum.session(day: 35)
+        XCTAssertEqual(day35.totalRunSeconds, 36 * 60 + 26)
+        XCTAssertEqual(day35.totalWalkSeconds, 15)
+        XCTAssertEqual(day35.activeDurationSeconds, 36 * 60 + 41)
+
+        // Day 36: 1 run / 0 walk, 2237s -> 37:17 continuous, 5.0 km goal
+        let day36 = TrainingCurriculum.session(day: 36)
+        XCTAssertEqual(day36.runIntervals, 1)
+        XCTAssertEqual(day36.walkIntervals, 0)
+        XCTAssertEqual(day36.totalRunSeconds, 37 * 60 + 17)
+        XCTAssertEqual(day36.activeDurationSeconds, 37 * 60 + 17)
+        XCTAssertTrue(day36.isDistanceGoal)
+        XCTAssertEqual(day36.targetDistanceMeters, 5000.0)
+        XCTAssertEqual(day36.estimatedDistanceKm, 5.0, accuracy: 0.001)
     }
 
-    func testWeek11And12FinishStyleDifferences() {
-        let continuous11 = TrainingCurriculum.session(week: 11, sessionNumber: 1, finishStyle: .continuous)
-        let galloway11 = TrainingCurriculum.session(week: 11, sessionNumber: 1, finishStyle: .galloway)
-
-        // Continuous: warmUp + 25m jog + coolDown = 3 intervals
-        XCTAssertEqual(continuous11.intervals.count, 3)
-        XCTAssertEqual(continuous11.totalDurationSeconds, 35 * 60)
-
-        // Galloway: warmUp + (9m jog + 1m walk) * 3 + coolDown = 8 intervals
-        XCTAssertEqual(galloway11.intervals.count, 8)
-        XCTAssertEqual(galloway11.totalDurationSeconds, 40 * 60)
-
-        let week12 = TrainingCurriculum.session(week: 12, sessionNumber: 3, finishStyle: .continuous)
-        XCTAssertTrue(week12.isDistanceGoal)
-        XCTAssertEqual(week12.targetDistanceMeters, 5000.0)
+    func testDayScheduleInternalConsistency() {
+        for day in 1...TrainingCurriculum.totalDays {
+            let s = TrainingCurriculum.session(day: day)
+            XCTAssertEqual(s.day, day)
+            XCTAssertEqual(s.activeDurationSeconds, s.totalRunSeconds + s.totalWalkSeconds)
+            XCTAssertEqual(s.mainIntervalsCount, s.runIntervals + s.walkIntervals)
+            XCTAssertEqual(s.intervals.first?.type, .warmUp)
+            XCTAssertEqual(s.intervals.last?.type, .coolDown)
+        }
     }
 
     func testZone2Calculations() {
@@ -40,16 +65,17 @@ final class Vulpes5KTests: XCTestCase {
         XCTAssertNil(TrainingCurriculum.zone2CeilingBPM(age: nil))
     }
 
-    func testSessionProgressionAndRepeatWeek() {
-        let settings = UserSettings(currentWeek: 4, currentSession: 3)
-        settings.advanceSession(repeatCurrentWeek: true)
-        XCTAssertEqual(settings.currentWeek, 4)
-        XCTAssertEqual(settings.currentSession, 1)
+    func testDayProgressionAndCap() {
+        let settings = UserSettings(currentDay: 4)
+        settings.advanceDay(repeatCurrentDay: true)
+        XCTAssertEqual(settings.currentDay, 4)
 
-        settings.currentSession = 3
-        settings.advanceSession(repeatCurrentWeek: false)
-        XCTAssertEqual(settings.currentWeek, 5)
-        XCTAssertEqual(settings.currentSession, 1)
+        settings.advanceDay(repeatCurrentDay: false)
+        XCTAssertEqual(settings.currentDay, 5)
+
+        settings.currentDay = 36
+        settings.advanceDay(repeatCurrentDay: false)
+        XCTAssertEqual(settings.currentDay, 36)
     }
 
     func testWorkoutViewModelDateDeltaAndCueAnnouncements() {
@@ -63,7 +89,7 @@ final class Vulpes5KTests: XCTestCase {
         XCTAssertEqual(IntervalType.jog.cueAnnouncement, "Jog")
         XCTAssertEqual(IntervalType.coolDown.cueAnnouncement, "Cool-down")
 
-        let session = TrainingCurriculum.session(week: 1, sessionNumber: 1, finishStyle: .continuous)
+        let session = TrainingCurriculum.session(day: 1)
         let audio = AudioCueManager()
         let location = LocationPedometerManager()
         let vm = WorkoutViewModel(
@@ -125,7 +151,7 @@ final class Vulpes5KTests: XCTestCase {
         )
         XCTAssertGreaterThan(jogRate, walkRate)
 
-        let session = TrainingCurriculum.session(week: 1, sessionNumber: 1, finishStyle: .continuous)
+        let session = TrainingCurriculum.session(day: 1)
         let vm = WorkoutViewModel(
             session: session,
             environment: .treadmill,
@@ -161,8 +187,8 @@ final class Vulpes5KTests: XCTestCase {
     }
 
     func testMultiIntervalCatchUpFlowsAutomatically() {
-        // Week 1 Session 1: 300s warmUp, 60s jog, 90s walk, ...
-        let session = TrainingCurriculum.session(week: 1, sessionNumber: 1, finishStyle: .continuous)
+        // Day 1: 300s warmUp, 30s jog, 90s walk, ...
+        let session = TrainingCurriculum.session(day: 1)
         let vm = WorkoutViewModel(
             session: session,
             environment: .treadmill,
@@ -182,71 +208,11 @@ final class Vulpes5KTests: XCTestCase {
         XCTAssertEqual(vm.jogDurationSeconds, 30)
     }
 
-    func testInclinePhaseWeeks13To20CurriculumAndCalories() {
-        for week in 13...20 {
-            for sessionNum in 1...3 {
-                let s = TrainingCurriculum.session(week: week, sessionNumber: sessionNum, finishStyle: .continuous)
-                XCTAssertTrue(s.isInclinePhase)
-                XCTAssertTrue(s.hasDistanceSegments)
-                let totalMeters = s.intervals.reduce(0.0) { $0 + ($1.distanceMeters ?? 0) }
-                XCTAssertEqual(totalMeters, 5000.0, accuracy: 0.01, "Week \(week) Session \(sessionNum) must total 5.0 km")
-            }
-            let s3 = TrainingCurriculum.session(week: week, sessionNumber: 3, finishStyle: .continuous)
-            XCTAssertEqual(s3.intervals.first?.inclinePercent ?? -1, 0.0, accuracy: 0.001)
-        }
-
-        let peakPyramid = TrainingCurriculum.session(week: 20, sessionNumber: 2, finishStyle: .continuous)
-        XCTAssertEqual(peakPyramid.intervals.count, 11)
-        XCTAssertEqual(peakPyramid.intervals.map(\.inclinePercent).max() ?? 0, 8.0, accuracy: 0.001)
-
+    func testInclineCalorieIncrease() {
         // Incline increases ACSM calorie burn
         let flatRate = CalorieCalculator.kcalPerMinute(intervalType: .jog, speedKph: 8.04672, inclinePercent: 0.0, weightKg: 75, heightCm: 175, age: 32)
         let hillRate = CalorieCalculator.kcalPerMinute(intervalType: .jog, speedKph: 8.04672, inclinePercent: 5.0, weightKg: 75, heightCm: 175, age: 32)
         XCTAssertGreaterThan(hillRate, flatRate)
-
-        let w13s1 = TrainingCurriculum.session(week: 13, sessionNumber: 1, finishStyle: .continuous)
-        let w13s3 = TrainingCurriculum.session(week: 13, sessionNumber: 3, finishStyle: .continuous)
-        let s1Cal = CalorieCalculator.estimatedCalories(for: w13s1.intervals, finishStyle: .continuous, walkSpeedKph: nil, jogSpeedKph: nil, weightKg: 75, heightCm: 175, age: 32)
-        let s3Cal = CalorieCalculator.estimatedCalories(for: w13s3.intervals, finishStyle: .continuous, walkSpeedKph: nil, jogSpeedKph: nil, weightKg: 75, heightCm: 175, age: 32)
-        XCTAssertGreaterThan(s1Cal, s3Cal)
-    }
-
-    func testInclineDistanceSegmentAdvancementAndSession20Cap() {
-        let s2 = TrainingCurriculum.session(week: 13, sessionNumber: 2, finishStyle: .galloway)
-        let vm = WorkoutViewModel(
-            session: s2,
-            environment: .treadmill,
-            finishStyle: .galloway,
-            walkSpeedKph: 4.02336,
-            jogSpeedKph: 8.04672,
-            weightKg: 75.0,
-            heightCm: 175.0,
-            userAge: 32,
-            audioManager: AudioCueManager(),
-            locationManager: LocationPedometerManager()
-        )
-        vm.start(strideCalibrationFactor: 1.0)
-        XCTAssertEqual(vm.currentIntervalIndex, 0)
-        XCTAssertEqual(vm.currentInterval.inclinePercent, 0.0, accuracy: 0.001)
-
-        // At 8.04672 kph (5.0 mph = 2.2352 m/s), 1000 m takes ~447.39s -> 460s crosses into segment 1 (2.0% incline)
-        vm.tick(now: vm.startDate.addingTimeInterval(460))
-        XCTAssertEqual(vm.currentIntervalIndex, 1)
-        XCTAssertEqual(vm.currentInterval.inclinePercent, 2.0, accuracy: 0.001)
-        XCTAssertEqual(vm.inclineBannerText, "Set Incline to 2.0%")
-        XCTAssertGreaterThan(vm.liveCaloriesBurned, 0)
-
-        // Verify progression unlocks Week 13 and caps at Week 20
-        let settings = UserSettings(currentWeek: 12, currentSession: 3)
-        settings.advanceSession(repeatCurrentWeek: false)
-        XCTAssertEqual(settings.currentWeek, 13)
-        XCTAssertEqual(settings.currentSession, 1)
-
-        settings.currentWeek = 20
-        settings.currentSession = 3
-        settings.advanceSession(repeatCurrentWeek: false)
-        XCTAssertEqual(settings.currentWeek, 20)
-        XCTAssertEqual(settings.currentSession, 1)
     }
 
     func testMarimbaChimeBufferSynthesis() throws {
@@ -282,7 +248,7 @@ final class Vulpes5KTests: XCTestCase {
     }
 
     func testEndWorkoutEarlyMarksEndedEarlyFlag() {
-        let session = TrainingCurriculum.session(week: 1, sessionNumber: 1, finishStyle: .continuous)
+        let session = TrainingCurriculum.session(day: 1)
         let vm = WorkoutViewModel(
             session: session,
             environment: .treadmill,

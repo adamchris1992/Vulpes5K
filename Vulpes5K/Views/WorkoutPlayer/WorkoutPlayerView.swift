@@ -67,7 +67,7 @@ struct WorkoutPlayerView: View {
     private var topBar: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text("WEEK \(viewModel.session.week) • SESSION \(viewModel.session.sessionNumber)")
+                Text("DAY \(viewModel.session.day) OF \(TrainingCurriculum.totalDays)")
                     .font(SZTheme.caption())
                     .foregroundStyle(SZTheme.textSecondary)
                 HStack(spacing: 8) {
@@ -254,7 +254,7 @@ struct WorkoutPlayerView: View {
 #Preview {
     let audio = AudioCueManager()
     let loc = LocationPedometerManager()
-    let session = TrainingCurriculum.session(week: 4, sessionNumber: 2, finishStyle: .continuous)
+    let session = TrainingCurriculum.session(day: 6)
     let vm = WorkoutViewModel(
         session: session,
         environment: .outdoor,

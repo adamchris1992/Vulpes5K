@@ -7,18 +7,14 @@ struct PlanAndSettingsView: View {
     let healthKitManager: HealthKitManager
     let onReopenOnboarding: () -> Void
 
-    @State private var expandedWeek: Int?
     @State private var showResetProgramAlert = false
 
-    private var completedSessionKeys: Set<String> {
-        Set(sessions.map { "\($0.week)-\($0.sessionNumber)" })
+    private var completedDays: Set<Int> {
+        Set(sessions.map(\.effectiveDay))
     }
 
-    private var syllabus: [WeekPlan] {
-        TrainingCurriculum.generatePlan(
-            includeWeekZero: true,
-            finishStyle: settings.finishStyle
-        )
+    private var syllabus: [SessionTemplate] {
+        TrainingCurriculum.generatePlan()
     }
 
     var body: some View {
@@ -46,12 +42,11 @@ struct PlanAndSettingsView: View {
             .alert("Reset Program Progress?", isPresented: $showResetProgramAlert) {
                 Button("Cancel", role: .cancel) {}
                 Button("Reset Program", role: .destructive) {
-                    settings.currentWeek = (settings.baseline == .completeBeginner) ? 0 : 1
-                    settings.currentSession = 1
+                    settings.currentDay = 1
                     settings.extraRestRecommended = false
                 }
             } message: {
-                Text("This resets your current week and session back to the start of the program. Your logged workout history and shoe mileage will not be deleted.")
+                Text("This resets your current day back to Day 1 of the program. Your logged workout history and shoe mileage will not be deleted.")
             }
         }
     }
@@ -184,76 +179,57 @@ struct PlanAndSettingsView: View {
 
     private var syllabusSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("20-WEEK SYLLABUS")
+            Text("36-DAY SCHEDULE")
                 .font(SZTheme.caption())
                 .foregroundStyle(SZTheme.textSecondary)
 
-            ForEach(syllabus) { weekPlan in
-                let weekCompletedCount = (1...3).filter { completedSessionKeys.contains("\(weekPlan.week)-\($0)") }.count
-                let isWeekCompleted = weekCompletedCount == 3
-                VStack(alignment: .leading, spacing: 10) {
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            expandedWeek = (expandedWeek == weekPlan.week) ? nil : weekPlan.week
-                        }
-                    } label: {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(weekPlan.week == 0 ? "WEEK 0 • PREP" : "WEEK \(weekPlan.week) • \(weekPlan.phase.rawValue.uppercased())")
-                                    .font(SZTheme.caption())
-                                    .foregroundStyle(weekPlan.week == settings.currentWeek ? SZTheme.mint : SZTheme.textSecondary)
-                                Text(weekPlan.summary)
-                                    .font(SZTheme.headline())
-                                    .foregroundStyle(SZTheme.textPrimary)
-                            }
-                            Spacer()
-                            if isWeekCompleted {
-                                Image(systemName: "checkmark.circle.fill")
-                                    .foregroundStyle(SZTheme.mint)
-                            } else if weekCompletedCount > 0 {
-                                Text("\(weekCompletedCount)/3")
-                                    .font(SZTheme.caption())
-                                    .foregroundStyle(SZTheme.mint)
-                            }
-                            Image(systemName: expandedWeek == weekPlan.week ? "chevron.up" : "chevron.down")
+            ForEach(syllabus) { dayPlan in
+                let isCurrent = settings.currentDay == dayPlan.day
+                let isDone = completedDays.contains(dayPlan.day)
+                Button {
+                    settings.currentDay = dayPlan.day
+                } label: {
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("DAY \(dayPlan.day) • \(dayPlan.phase.rawValue.uppercased())")
+                                .font(SZTheme.caption())
+                                .foregroundStyle(isCurrent ? SZTheme.mint : SZTheme.textSecondary)
+                            Text(dayPlan.summary)
+                                .font(SZTheme.headline())
+                                .foregroundStyle(SZTheme.textPrimary)
+                            Text("\(formatMinutesSeconds(dayPlan.activeDurationSeconds)) active • Est. \(settings.distanceUnit.format(meters: dayPlan.estimatedDistanceKm * 1000))")
+                                .font(SZTheme.caption())
                                 .foregroundStyle(SZTheme.textSecondary)
                         }
-                    }
-                    .buttonStyle(.plain)
-
-                    if expandedWeek == weekPlan.week {
-                        Divider().overlay(SZTheme.border)
-
-                        HStack(spacing: 8) {
-                            ForEach(weekPlan.sessions) { session in
-                                let isCurrent = (settings.currentWeek == weekPlan.week && settings.currentSession == session.sessionNumber)
-                                let isDone = completedSessionKeys.contains("\(weekPlan.week)-\(session.sessionNumber)")
-                                Button {
-                                    settings.currentWeek = weekPlan.week
-                                    settings.currentSession = session.sessionNumber
-                                } label: {
-                                    HStack(spacing: 4) {
-                                        if isDone {
-                                            Image(systemName: "checkmark.circle.fill")
-                                                .font(.caption2)
-                                        }
-                                        Text("Session \(session.sessionNumber)")
-                                    }
-                                    .font(SZTheme.caption())
-                                    .foregroundStyle(isCurrent ? SZTheme.background : (isDone ? SZTheme.mint : SZTheme.textPrimary))
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 10)
-                                    .background(isCurrent ? SZTheme.mint : SZTheme.surfaceElevated)
-                                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                }
-                                .buttonStyle(.plain)
-                            }
+                        Spacer()
+                        if isDone {
+                            Image(systemName: "checkmark.circle.fill")
+                                .foregroundStyle(SZTheme.mint)
+                        } else if isCurrent {
+                            Text("CURRENT")
+                                .font(SZTheme.caption())
+                                .foregroundStyle(SZTheme.background)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(SZTheme.mint)
+                                .clipShape(Capsule())
                         }
                     }
+                    .szCard(padding: 14)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: SZTheme.cardRadius, style: .continuous)
+                            .strokeBorder(isCurrent ? SZTheme.mint.opacity(0.6) : Color.clear, lineWidth: 1.5)
+                    )
                 }
-                .szCard(padding: 14)
+                .buttonStyle(.plain)
             }
         }
+    }
+
+    private func formatMinutesSeconds(_ seconds: Int) -> String {
+        let mins = seconds / 60
+        let secs = seconds % 60
+        return String(format: "%d:%02d", mins, secs)
     }
 
     private var resetProgramSection: some View {
@@ -278,7 +254,7 @@ struct PlanAndSettingsView: View {
 
 #Preview {
     PlanAndSettingsView(
-        settings: UserSettings(hasCompletedOnboarding: true, currentWeek: 4, currentSession: 2),
+        settings: UserSettings(hasCompletedOnboarding: true, currentDay: 6),
         healthKitManager: HealthKitManager(),
         onReopenOnboarding: {}
     )
