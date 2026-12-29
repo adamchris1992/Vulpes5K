@@ -14,6 +14,7 @@ final class UserSettings {
     var jogSpeedKph: Double?
     var weightKg: Double?
     var heightCm: Double?
+    var biologicalSexRaw: String? = nil
     var currentWeek: Int
     var currentSession: Int
     var currentDay: Int = 1
@@ -37,6 +38,7 @@ final class UserSettings {
         jogSpeedKph: Double? = nil,
         weightKg: Double? = nil,
         heightCm: Double? = nil,
+        biologicalSex: BiologicalSex? = nil,
         currentWeek: Int = 1,
         currentSession: Int = 1,
         currentDay: Int = 1,
@@ -59,6 +61,7 @@ final class UserSettings {
         self.jogSpeedKph = jogSpeedKph
         self.weightKg = weightKg
         self.heightCm = heightCm
+        self.biologicalSexRaw = biologicalSex?.rawValue
         self.currentWeek = currentWeek
         self.currentSession = currentSession
         self.currentDay = currentDay
@@ -94,6 +97,11 @@ final class UserSettings {
     var profileUnit: DistanceUnit {
         get { DistanceUnit(rawValue: profileUnitRaw) ?? .mi }
         set { profileUnitRaw = newValue.rawValue }
+    }
+
+    var biologicalSex: BiologicalSex? {
+        get { biologicalSexRaw.flatMap(BiologicalSex.init(rawValue:)) }
+        set { biologicalSexRaw = newValue?.rawValue }
     }
 
     func advanceDay(repeatCurrentDay: Bool = false) {

@@ -19,7 +19,8 @@ struct TrainView: View {
             jogSpeedKph: currentTemplate.isInclinePhase ? TrainingCurriculum.inclineSpeedKph : settings.jogSpeedKph,
             weightKg: settings.weightKg,
             heightCm: settings.heightCm,
-            age: settings.userAge
+            age: settings.userAge,
+            sex: settings.biologicalSex
         )
         return Int(kcal.rounded())
     }

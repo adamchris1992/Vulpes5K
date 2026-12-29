@@ -103,6 +103,7 @@ struct ContentView: View {
             weightKg: settings.weightKg,
             heightCm: settings.heightCm,
             userAge: settings.userAge,
+            biologicalSex: settings.biologicalSex,
             audioManager: audioManager,
             locationManager: locationManager
         )

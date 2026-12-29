@@ -19,6 +19,7 @@ final class WorkoutViewModel {
     let weightKg: Double?
     let heightCm: Double?
     let userAge: Int?
+    let biologicalSex: BiologicalSex?
 
     var intervals: [WorkoutInterval]
     var currentIntervalIndex: Int = 0
@@ -63,6 +64,7 @@ final class WorkoutViewModel {
         weightKg: Double? = nil,
         heightCm: Double? = nil,
         userAge: Int? = nil,
+        biologicalSex: BiologicalSex? = nil,
         audioManager: AudioCueManager,
         locationManager: LocationPedometerManager
     ) {
@@ -74,6 +76,7 @@ final class WorkoutViewModel {
         self.weightKg = weightKg
         self.heightCm = heightCm
         self.userAge = userAge
+        self.biologicalSex = biologicalSex
         self.intervals = session.intervals
         self.audioManager = audioManager
         self.locationManager = locationManager
@@ -537,7 +540,8 @@ final class WorkoutViewModel {
             inclinePercent: inclinePercent,
             weightKg: weightKg,
             heightCm: heightCm,
-            age: userAge
+            age: userAge,
+            sex: biologicalSex
         )
     }
 

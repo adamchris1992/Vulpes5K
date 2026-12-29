@@ -265,6 +265,39 @@ final class Vulpes5KTests: XCTestCase {
         XCTAssertGreaterThan(hillRate, flatRate)
     }
 
+    func testACSMNetGrossAndMifflinStJeorCalories() {
+        let weightKg = 167.0 / 2.2046226218
+        let heightCm = 66.0 * 2.54
+        let age = 35
+
+        let maleRMR = CalorieCalculator.restingKcalPerMinute(weightKg: weightKg, heightCm: heightCm, age: age, sex: .male)
+        let femaleRMR = CalorieCalculator.restingKcalPerMinute(weightKg: weightKg, heightCm: heightCm, age: age, sex: .female)
+        XCTAssertEqual(maleRMR - femaleRMR, 166.0 / 1440.0, accuracy: 0.0001)
+
+        // Verify total >= active across every day 1..72, and no core-workout step-down on Day 37
+        for day in 1...TrainingCurriculum.totalDays {
+            let s = TrainingCurriculum.session(day: day)
+            let est = CalorieCalculator.estimatedSessionCalories(
+                for: s.intervals,
+                finishStyle: .continuous,
+                walkSpeedKph: nil,
+                jogSpeedKph: nil,
+                weightKg: weightKg,
+                heightCm: heightCm,
+                age: age,
+                sex: .male
+            )
+            XCTAssertGreaterThan(est.total, est.active, "Day \(day) must include resting burn")
+        }
+
+        let day36Core = TrainingCurriculum.session(day: 36).intervals.filter { $0.type == .jog || $0.type == .walk }
+        let day37Core = TrainingCurriculum.session(day: 37).intervals
+        let d36 = CalorieCalculator.estimatedSessionCalories(for: day36Core, walkSpeedKph: nil, jogSpeedKph: nil, weightKg: weightKg, heightCm: heightCm, age: age, sex: .male)
+        let d37 = CalorieCalculator.estimatedSessionCalories(for: day37Core, walkSpeedKph: nil, jogSpeedKph: nil, weightKg: weightKg, heightCm: heightCm, age: age, sex: .male)
+        XCTAssertGreaterThan(d37.active, d36.active)
+        XCTAssertGreaterThan(d37.total, d36.total)
+    }
+
     func testMarimbaChimeBufferSynthesis() throws {
         let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 44100.0, channels: 1))
         let warmUpBuffer = try XCTUnwrap(AudioCueManager.makeChimeBuffer(frequencies: [130.81, 261.63, 523.25], format: format))

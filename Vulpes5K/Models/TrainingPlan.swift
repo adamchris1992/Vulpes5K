@@ -466,40 +466,178 @@ enum TrainingCurriculum {
     }
 }
 
-enum CalorieCalculator: Sendable {
-    static let defaultWalkSpeedKph: Double = 2.5 * 1.609344 // 2.5 mph (4.02336 kph)
-    static let defaultJogSpeedKph: Double = 5.0 * 1.609344  // 5.0 mph (8.04672 kph)
+enum BiologicalSex: String, Codable, CaseIterable, Sendable {
+    case male
+    case female
 
-    /// Estimates calories burned per minute using ACSM walking/running VO2 equations
-    /// (with treadmill incline grade) scaled by Mifflin-St Jeor resting metabolic rate.
+    var title: String {
+        switch self {
+        case .male: return "Male"
+        case .female: return "Female"
+        }
+    }
+
+    var bmrConstant: Double {
+        switch self {
+        case .male: return 5.0
+        case .female: return -161.0
+        }
+    }
+}
+
+enum CalorieCalculator: Sendable {
+    static let defaultWalkSpeedMph: Double = 2.5
+    static let defaultJogSpeedMph: Double = 5.0
+    static let defaultWalkSpeedKph: Double = defaultWalkSpeedMph * 1.609344 // 4.02336 kph
+    static let defaultJogSpeedKph: Double = defaultJogSpeedMph * 1.609344   // 8.04672 kph
+    private static let mphToMetersPerMin: Double = 26.8224
+
+    /// Resting / BMR calories per minute using Mifflin-St Jeor.
+    /// When `sex` is nil, uses the neutral midpoint (-78).
+    static func restingKcalPerMinute(
+        weightKg: Double?,
+        heightCm: Double?,
+        age: Int?,
+        sex: BiologicalSex? = nil
+    ) -> Double {
+        let weight = max(30.0, weightKg ?? 70.0)
+        let height = max(100.0, heightCm ?? 170.0)
+        let years = max(13, min(100, age ?? 35))
+        let sexConstant = sex?.bmrConstant ?? -78.0
+        let bmrPerDay = max(800.0, 10.0 * weight + 6.25 * height - 5.0 * Double(years) + sexConstant)
+        return bmrPerDay / 1440.0
+    }
+
+    /// Segment-level ACSM VO2 in mL/kg/min.
+    static func acsmVO2(
+        intervalType: IntervalType,
+        speedMph: Double,
+        inclinePercent: Double = 0.0
+    ) -> Double {
+        guard speedMph > 0 else { return 3.5 }
+        let speedMPerMin = speedMph * mphToMetersPerMin
+        let grade = min(0.15, max(0.0, inclinePercent / 100.0))
+        switch intervalType {
+        case .jog:
+            return 0.2 * speedMPerMin + 0.9 * speedMPerMin * grade + 3.5
+        case .warmUp, .walk, .coolDown:
+            return 0.1 * speedMPerMin + 1.8 * speedMPerMin * grade + 3.5
+        }
+    }
+
+    /// Net (Active) kcal/min: ((vo2 - 3.5) * weightKg) / 200.0
+    static func activeKcalPerMinute(
+        intervalType: IntervalType,
+        speedMph: Double,
+        inclinePercent: Double = 0.0,
+        weightKg: Double?
+    ) -> Double {
+        guard speedMph > 0 else { return 0.0 }
+        let weight = max(30.0, weightKg ?? 70.0)
+        let vo2 = acsmVO2(intervalType: intervalType, speedMph: speedMph, inclinePercent: inclinePercent)
+        return max(0.0, ((vo2 - 3.5) * weight) / 200.0)
+    }
+
+    /// Gross (Total) kcal/min from ACSM VO2 equation: (vo2 * weightKg) / 200.0
+    static func grossKcalPerMinute(
+        intervalType: IntervalType,
+        speedMph: Double,
+        inclinePercent: Double = 0.0,
+        weightKg: Double?
+    ) -> Double {
+        let weight = max(30.0, weightKg ?? 70.0)
+        let vo2 = acsmVO2(intervalType: intervalType, speedMph: speedMph, inclinePercent: inclinePercent)
+        return (vo2 * weight) / 200.0
+    }
+
+    /// Total calories per minute combining ACSM Net (Active) burn plus Mifflin-St Jeor resting burn.
     static func kcalPerMinute(
         intervalType: IntervalType,
         speedKph: Double,
         inclinePercent: Double = 0.0,
         weightKg: Double?,
         heightCm: Double?,
-        age: Int?
+        age: Int?,
+        sex: BiologicalSex? = nil
     ) -> Double {
-        let weight = max(30.0, weightKg ?? 70.0)
-        let height = max(100.0, heightCm ?? 170.0)
-        let years = max(13, min(100, age ?? 35))
+        let restingPerMin = restingKcalPerMinute(weightKg: weightKg, heightCm: heightCm, age: age, sex: sex)
+        guard speedKph > 0 else { return restingPerMin }
+        let speedMph = speedKph / 1.609344
+        let activePerMin = activeKcalPerMinute(
+            intervalType: intervalType,
+            speedMph: speedMph,
+            inclinePercent: inclinePercent,
+            weightKg: weightKg
+        )
+        return activePerMin + restingPerMin
+    }
 
-        let restingKcalPerDay = max(800.0, 10.0 * weight + 6.25 * height - 5.0 * Double(years) - 78.0)
-        let restingKcalPerMin = restingKcalPerDay / 1440.0
+    /// Evaluates active (net) calories per segment and adds resting burn once across total session minutes.
+    static func estimatedSessionCalories(
+        for intervals: [WorkoutInterval],
+        finishStyle: FinishStyle = .continuous,
+        walkSpeedKph: Double?,
+        jogSpeedKph: Double?,
+        weightKg: Double?,
+        heightCm: Double?,
+        age: Int?,
+        sex: BiologicalSex? = nil
+    ) -> (active: Double, total: Double) {
+        let effectiveWalkKph = (walkSpeedKph ?? 0) > 0 ? walkSpeedKph! : defaultWalkSpeedKph
+        let effectiveJogKph = (jogSpeedKph ?? 0) > 0 ? jogSpeedKph! : defaultJogSpeedKph
+        let walkMph = effectiveWalkKph / 1.609344
+        let jogMph = effectiveJogKph / 1.609344
 
-        guard speedKph > 0 else { return restingKcalPerMin }
+        var activeTotal = 0.0
+        var totalMinutes = 0.0
 
-        let speedMetersPerMin = speedKph * 1000.0 / 60.0
-        let grade = min(0.15, max(0.0, inclinePercent / 100.0))
-        let vo2: Double
-        switch intervalType {
-        case .jog:
-            vo2 = 3.5 + (0.2 * speedMetersPerMin) + (0.9 * speedMetersPerMin * grade)
-        case .warmUp, .walk, .coolDown:
-            vo2 = 3.5 + (0.1 * speedMetersPerMin) + (1.8 * speedMetersPerMin * grade)
+        for interval in intervals {
+            if let distMeters = interval.distanceMeters, distMeters > 0 {
+                if finishStyle == .galloway {
+                    let avgSpeedMps = (0.9 * effectiveJogKph + 0.1 * effectiveWalkKph) * 1000.0 / 3600.0
+                    let segmentMinutes = (distMeters / max(0.1, avgSpeedMps)) / 60.0
+                    let jogNet = activeKcalPerMinute(
+                        intervalType: .jog,
+                        speedMph: jogMph,
+                        inclinePercent: interval.inclinePercent,
+                        weightKg: weightKg
+                    )
+                    let walkNet = activeKcalPerMinute(
+                        intervalType: .walk,
+                        speedMph: walkMph,
+                        inclinePercent: interval.inclinePercent,
+                        weightKg: weightKg
+                    )
+                    activeTotal += (0.9 * jogNet + 0.1 * walkNet) * segmentMinutes
+                    totalMinutes += segmentMinutes
+                } else {
+                    let speedMps = effectiveJogKph * 1000.0 / 3600.0
+                    let segmentMinutes = (distMeters / max(0.1, speedMps)) / 60.0
+                    let jogNet = activeKcalPerMinute(
+                        intervalType: .jog,
+                        speedMph: jogMph,
+                        inclinePercent: interval.inclinePercent,
+                        weightKg: weightKg
+                    )
+                    activeTotal += jogNet * segmentMinutes
+                    totalMinutes += segmentMinutes
+                }
+            } else {
+                let speedMph = (interval.type == .jog) ? jogMph : walkMph
+                let segmentMinutes = Double(interval.durationSeconds) / 60.0
+                let net = activeKcalPerMinute(
+                    intervalType: interval.type,
+                    speedMph: speedMph,
+                    inclinePercent: interval.inclinePercent,
+                    weightKg: weightKg
+                )
+                activeTotal += net * segmentMinutes
+                totalMinutes += segmentMinutes
+            }
         }
-        let met = max(1.0, vo2 / 3.5)
-        return met * restingKcalPerMin
+
+        let restingPerMin = restingKcalPerMinute(weightKg: weightKg, heightCm: heightCm, age: age, sex: sex)
+        return (active: activeTotal, total: activeTotal + restingPerMin * totalMinutes)
     }
 
     static func estimatedCalories(
@@ -509,59 +647,18 @@ enum CalorieCalculator: Sendable {
         jogSpeedKph: Double?,
         weightKg: Double?,
         heightCm: Double?,
-        age: Int?
+        age: Int?,
+        sex: BiologicalSex? = nil
     ) -> Double {
-        let effectiveWalkKph = (walkSpeedKph ?? 0) > 0 ? walkSpeedKph! : defaultWalkSpeedKph
-        let effectiveJogKph = (jogSpeedKph ?? 0) > 0 ? jogSpeedKph! : defaultJogSpeedKph
-
-        return intervals.reduce(0.0) { total, interval in
-            if let distMeters = interval.distanceMeters, distMeters > 0 {
-                if finishStyle == .galloway {
-                    // Galloway 9:1 = 90% jog time, 10% walk time
-                    let avgSpeedMps = (0.9 * effectiveJogKph + 0.1 * effectiveWalkKph) * 1000.0 / 3600.0
-                    let totalMinutes = (distMeters / max(0.1, avgSpeedMps)) / 60.0
-                    let jogRate = kcalPerMinute(
-                        intervalType: .jog,
-                        speedKph: effectiveJogKph,
-                        inclinePercent: interval.inclinePercent,
-                        weightKg: weightKg,
-                        heightCm: heightCm,
-                        age: age
-                    )
-                    let walkRate = kcalPerMinute(
-                        intervalType: .walk,
-                        speedKph: effectiveWalkKph,
-                        inclinePercent: interval.inclinePercent,
-                        weightKg: weightKg,
-                        heightCm: heightCm,
-                        age: age
-                    )
-                    return total + (0.9 * jogRate + 0.1 * walkRate) * totalMinutes
-                } else {
-                    let speedMps = effectiveJogKph * 1000.0 / 3600.0
-                    let minutes = (distMeters / max(0.1, speedMps)) / 60.0
-                    let rate = kcalPerMinute(
-                        intervalType: .jog,
-                        speedKph: effectiveJogKph,
-                        inclinePercent: interval.inclinePercent,
-                        weightKg: weightKg,
-                        heightCm: heightCm,
-                        age: age
-                    )
-                    return total + rate * minutes
-                }
-            }
-
-            let speedKph = (interval.type == .jog) ? effectiveJogKph : effectiveWalkKph
-            let rate = kcalPerMinute(
-                intervalType: interval.type,
-                speedKph: speedKph,
-                inclinePercent: interval.inclinePercent,
-                weightKg: weightKg,
-                heightCm: heightCm,
-                age: age
-            )
-            return total + rate * (Double(interval.durationSeconds) / 60.0)
-        }
+        estimatedSessionCalories(
+            for: intervals,
+            finishStyle: finishStyle,
+            walkSpeedKph: walkSpeedKph,
+            jogSpeedKph: jogSpeedKph,
+            weightKg: weightKg,
+            heightCm: heightCm,
+            age: age,
+            sex: sex
+        ).total
     }
 }

@@ -158,6 +158,25 @@ struct PaceAndBodyFieldsView: View {
                         .frame(width: 34, alignment: .leading)
                 }
             }
+
+            Divider().overlay(SZTheme.border)
+
+            HStack {
+                Text("Sex (BMR)")
+                    .font(SZTheme.headline())
+                    .foregroundStyle(SZTheme.textPrimary)
+                Spacer()
+                Picker("Sex", selection: Binding(
+                    get: { settings.biologicalSexRaw ?? "" },
+                    set: { settings.biologicalSexRaw = $0.isEmpty ? nil : $0 }
+                )) {
+                    Text("Unset").tag("")
+                    Text("Male").tag(BiologicalSex.male.rawValue)
+                    Text("Female").tag(BiologicalSex.female.rawValue)
+                }
+                .pickerStyle(.segmented)
+                .frame(width: 190)
+            }
         }
         .onAppear {
             syncFieldsFromSettings()
